@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+
+:root {
+  color-scheme: light dark;
+  --page: #f3f5f2;
+  --card: #ffffff;
+  --sunk: #e8ece7;
+  --ink: #17211b;
+  --muted: #58655d;
+  --line: #d5dcd5;
+  --leaf: #11603f;
+  --on-leaf: #ffffff;
+  --leaf-soft: #dcebe2;
+  --chilli: #b3261e;
+  --amber: #8a5a00;
+  --amber-soft: #fdf0d2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101512;
+    --card: #19201c;
+    --sunk: #232c27;
+    --ink: #e9efea;
+    --muted: #9daba2;
+    --line: #313c35;
+    --leaf: #7fd1a8;
+    --on-leaf: #08251a;
+    --leaf-soft: #1f3a2d;
+    --chilli: #ff9c92;
+    --amber: #f3c56b;
+    --amber-soft: #3a2f16;
+  }
+}
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-leaf: var(--leaf);
+  --color-on-leaf: var(--on-leaf);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-chilli: var(--chilli);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --font-sans: var(--font-figtree);
+}
+body {
+  background: var(--page);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+}
+@layer components {
+  .btn-main, .btn-quiet { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-50; }
+  .btn-main { @apply bg-leaf text-on-leaf hover:opacity-90; }
+  .btn-quiet { @apply border border-line bg-card hover:bg-sunk; }
+  .field { @apply w-full rounded-lg border border-line bg-card px-3 py-2 text-base; }
+  .label { @apply mb-1 block text-sm font-medium; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

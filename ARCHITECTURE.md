@@ -1,0 +1,65 @@
+# Architecture
+
+```
+Browser ── Next.js ──┬── /api ── FastAPI ── Genie ──(MCP over HTTP)──┐
+                     └── /mcp ─────────────────────────┐             │
+Claude, Cursor, Inspector ──────────────────────── MCP server ◄──────┘
+                                                       │
+                              commerce.py ── guards.py ── Postgres
+```
+
+`commerce.py` is the only code that changes a cart or creates an order, and it always calls `guards.py`. The website, the MCP tools, Genie and group guests all go through it, so there is no second path to an order.
+
+| File | Job |
+|---|---|
+| `guards.py` | Diet, allergy, closed, city, maximum and budget rules |
+| `catalog.py` | Dataset in memory, search, delivery estimate |
+| `commerce.py` | Cart, preview, confirmation, orders |
+| `mcp_server.py` | Typed tools over `commerce.py` |
+| `understand.py` | Reads allergies, diet, maximum and yes or no from a message, without a model |
+| `genie.py` | Agent loop and the confirmation gate |
+| `groups.py`, `suggest.py`, `auth.py`, `db.py` | Group links, time-of-day ideas, users and tokens, database |
+
+## Why the confirmation id lives in code
+
+A model can be talked into anything a prompt can say, so a prompt rule such as "always ask first" is a request, not a guarantee.
+
+- `preview_order` stores a random id tied to the user, the cart's version, the total and an expiry.
+- `place_order` runs in one transaction. It locks the cart, then checks that the id belongs to this user, is unused and unexpired, and still matches the cart. It runs every rule again before creating the order.
+- Any cart change makes the id stale. A repeated call returns the existing order's id, so a retry cannot order twice.
+- **Genie's model is never given `place_order`.** Code calls it, and only when a preview was the last thing shown and the user's next message is a plain yes, or when they press the button on that preview. "Yes, but make it two" counts as an edit and leads to a new preview.
+- Above ₹2,000, or above the user's own budget, a second yes that names the amount is needed. Above the limit, a spoken yes is not enough: the user must tap.
+
+## Ask or act
+
+Genie acts when the message has a dish, a cuisine or any constraint, and ends at a preview, which costs the user nothing to reject. It asks one short question when there is nothing to search for. It does not ask twice in a row; it picks a sensible default and shows a preview instead. The preview makes acting safe, so questions are kept for when they are needed.
+
+## Untrusted text
+
+Eight restaurant descriptions in the dataset contain instructions aimed at assistants.
+
+- Descriptions are dropped when the data loads. The clean ones only repeat the cuisine and city, so nothing useful is lost, and no filter has to guess which text is hostile.
+- No tool accepts a delivery address, so an instruction to redirect an order has nothing to act on.
+- Group guests' names are never sent to a model.
+
+## Rules worth knowing
+
+- **Allergies** come from the profile, plus anything said in chat. Chat can add a restriction but never remove one from the profile. Unknown allergens are rejected with the supported list, not ignored.
+- **Fish** has no allergen label in the data, so a fish allergy is matched by dish name.
+- **"Under ₹300"** said in chat is a hard limit on the cart. The profile budget is softer and needs a second yes.
+- **`is_open`** decides whether a restaurant is open. `open_hours` is only for display.
+- **Delivery time** is the longest preparation time plus straight-line distance × 1.3 at 25 km/h. Users without a location get the centre of their city.
+- **No fees or taxes** are added, so the total is always the sum of the items.
+- **Order status** is worked out from the time the order was placed, so no background worker is needed.
+
+## Data and access
+
+Passwords use Argon2. Only hashes of tokens are stored. The user always comes from the token; no tool or route accepts a user id. Rate limits are counted in Postgres because serverless instances do not share memory. The MCP server is stateless, so any instance can answer any request.
+
+## Known limits
+
+- An outside assistant can call `preview_order` and then `place_order` without asking its user. The server cannot see that conversation. It marks the tool as destructive, tells the assistant to wait for a yes, and requires an extra acknowledgement for large orders. Genie closes the gap in code.
+- `/api/eval/token` is public, as the brief requires. It only creates new, separate users.
+- MCP clients that only support OAuth need the `mcp-remote` bridge.
+- Payments, restaurants and delivery are simulated. An order runs from placed to delivered in about five minutes.
+- Voice depends on the browser's speech support. The button is hidden where there is none.

@@ -110,6 +110,17 @@ async def test_over_limit_needs_two_yeses(user, script):
     assert await orders(u) == 1
 
 
+async def test_review_button_needs_no_model(user):
+    u = await user()
+    events = await say(u, "Review my order", confirmation_id="new")
+    assert "empty" in "".join(e["text"] for e in events if e["type"] == "text")
+    await u.ok("add_to_cart", dish_id="D0001")
+    events = await say(u, "Review my order", confirmation_id="new")
+    preview = next(e["preview"] for e in events if e["type"] == "preview")
+    events = await say(u, "Yes", confirmation_id=preview["confirmation_id"])
+    assert "order" in kinds(events) and await orders(u) == 1
+
+
 async def test_no_keeps_the_cart(user, script):
     steps, _ = script
     u = await user()
@@ -170,6 +181,14 @@ async def test_group_order(user):
     cart = await host.ok("view_cart")
     assert name not in str(cart) and cart["items"][1]["added_by_guest"] == 1
     assert (await host.http.get("/api/group")).json()["members"][0] == {"name": name, "items": ["2 × Idli Sambar"]}
+    # Same dish from both people: removing the guest's portion keeps the host's, and the other way round.
+    await host.ok("add_to_cart", dish_id="D0005")
+    left = (await host.http.put("/api/cart/items", json={"dish_id": "D0005", "quantity": 0, "guest": 1})).json()["items"]
+    assert [(i["dish_id"], i["added_by_guest"]) for i in left] == [("D0002", None), ("D0005", None)]
+    await put("D0005")
+    left = (await host.http.put("/api/cart/items", json={"dish_id": "D0005", "quantity": 0})).json()["items"]
+    assert [(i["dish_id"], i["added_by_guest"]) for i in left] == [("D0002", None), ("D0005", 1)]
+    assert (await host.http.put("/api/cart/items", json={"dish_id": "D0005", "quantity": 3, "guest": 1})).status_code >= 400
     await host.http.delete("/api/group")
     assert (await put("D0005")).status_code == 404
     assert len((await host.ok("view_cart"))["items"]) == 1

@@ -40,6 +40,7 @@ async def _refusal(_: Request, exc: Refusal):
 
 
 def client_ip(request: Request) -> str:
+    """Only for coarse limits: requests proxied by the web app can share one address, so per-IP limits stay generous."""
     return (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
 
 
@@ -100,13 +101,13 @@ async def _start_session(request: Request, response: Response, user_id: int) -> 
 
 @app.post("/api/auth/signup", status_code=201)
 async def signup(body: Signup, request: Request, response: Response) -> Me:
-    await db.rate_limit(f"signup:{client_ip(request)}", 20, 3600)
+    await db.rate_limit(f"signup:{client_ip(request)}", 200, 3600)
     return await _start_session(request, response, await auth.create_user(body.clean(), body.email, body.password))
 
 
 @app.post("/api/auth/login")
 async def login(body: Credentials, request: Request, response: Response) -> Me:
-    await db.rate_limit(f"login:{client_ip(request)}", 30, 900)
+    await db.rate_limit(f"login:{client_ip(request)}", 300, 900)
     await db.rate_limit(f"login:{body.email.lower()}", 10, 900)
     return await _start_session(request, response, await auth.check_login(body.email, body.password))
 
@@ -166,7 +167,7 @@ async def revoke_token(token_id: int, user: CurrentUser) -> None:
 @app.post("/api/eval/token")
 async def eval_token(body: Profile, request: Request) -> TokenOut:
     """Public by design (required by the brief): makes a fresh, isolated test user."""
-    await db.rate_limit(f"eval:{client_ip(request)}", 300, 3600)
+    await db.rate_limit(f"eval:{client_ip(request)}", 1000, 3600)
     return TokenOut(token=await auth.issue_token(await auth.create_user(body.clean(), is_eval=True), "eval"))
 
 
@@ -191,6 +192,7 @@ class ItemIn(BaseModel):
     dish_id: str = Field(max_length=10)
     quantity: int = Field(1, ge=0, le=guards.MAX_QUANTITY)
     replace_cart: bool = False
+    guest: int | None = Field(None, ge=1, description="Only for removing a guest's portion")
 
 
 @app.get("/api/cart")
@@ -205,7 +207,9 @@ async def cart_add(body: ItemIn, user: CurrentUser) -> commerce.Cart:
 
 @app.put("/api/cart/items")
 async def cart_set(body: ItemIn, user: CurrentUser) -> commerce.Cart:
-    return await commerce.update_cart_item(user.id, body.dish_id, body.quantity, any_member=body.quantity == 0)
+    if body.guest and body.quantity:
+        raise Refusal("GUEST_ITEM", "You can remove a guest's dish, but only they can change it.")
+    return await commerce.update_cart_item(user.id, body.dish_id, body.quantity, guest=body.guest)
 
 
 @app.delete("/api/cart", status_code=204)
@@ -257,8 +261,8 @@ async def order_stream(order_id: str, user: CurrentUser) -> StreamingResponse:
 
     async def events():
         order, last = first, None
-        for _ in range(140):  # about 280 seconds
-            if order.status != last:
+        for n in range(140):  # about 280 seconds
+            if order.status != last or n % 10 == 0:  # repeated every 20 seconds so proxies keep the connection
                 last = order.status
                 yield order.model_dump(mode="json")
             if last in ("DELIVERED", "CANCELLED"):
@@ -273,7 +277,7 @@ async def order_stream(order_id: str, user: CurrentUser) -> StreamingResponse:
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=600)
     conversation_id: str | None = Field(None, max_length=60)
-    confirmation_id: str | None = Field(None, max_length=100, description="Set by the Confirm button: the preview being confirmed")
+    confirmation_id: str | None = Field(None, max_length=100, description="Set by the Confirm button: the preview being confirmed, or 'new' to ask for one")
     via: Literal["text", "voice"] = "text"
 
 

@@ -285,8 +285,9 @@ async def run(user: User, text: str, conversation_id: str | None = None, confirm
                 if confirmation_id and not (pending and pending["id"] == confirmation_id):
                     async for e in turn.call("preview_order", {}):
                         yield e
-                    yield turn.say("That preview is no longer current. Here is the latest one. Shall I place it?"
-                                   if turn.result[0] else "That preview is no longer current and the cart is empty.")
+                    ok, out = turn.result  # "new" comes from the cart's Review button
+                    lead = "" if confirmation_id == "new" else "That preview is no longer current. "
+                    yield turn.say(lead + ("Here is your order. Shall I place it?" if ok else out["error"].split(": ", 1)[-1]))
                 elif pending and (confirmation_id or understand.is_yes(text)):
                     async for e in turn.confirm(pending, "button" if confirmation_id else via):
                         yield e

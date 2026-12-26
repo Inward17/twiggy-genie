@@ -83,7 +83,9 @@ async def _lock_cart(conn, user_id: int):
 
 async def _items(conn, user_id: int):
     return await conn.fetch(
-        "SELECT i.dish_id, i.quantity, i.member_id, m.diet, m.allergens FROM cart_items i "
+        "SELECT i.dish_id, i.quantity, i.member_id, m.diet, m.allergens, "
+        "(SELECT count(*) FROM group_members g WHERE g.group_id = m.group_id AND g.id <= m.id) AS guest "  # stable number
+        "FROM cart_items i "
         "LEFT JOIN group_members m ON m.id = i.member_id WHERE i.user_id = $1 ORDER BY i.id", user_id)
 
 
@@ -96,10 +98,10 @@ def _item_rules(rules: Rules, item) -> Rules:
 
 
 def _view(user: User, cart, items) -> Cart:
-    rules, lines, warnings, guests = _rules(user, cart), [], [], {}
+    rules, lines, warnings = _rules(user, cart), [], []
     for it in items:
         d = catalog.DISHES[it["dish_id"]]
-        guest = guests.setdefault(it["member_id"], len(guests) + 1) if it["member_id"] else None
+        guest = it["guest"] or None
         lines.append(CartItem(dish_id=d.id, name=d.name, quantity=it["quantity"], unit_price=d.price,
                               line_total=d.price * it["quantity"], spice_level=d.spice_level, veg_type=d.veg_type,
                               allergens=sorted(guards.effective_allergens(d)), added_by_guest=guest))
@@ -192,14 +194,16 @@ async def add_to_cart(user_id: int, dish_id: str, quantity: int = 1, replace_car
 
 
 async def update_cart_item(user_id: int, dish_id: str, quantity: int, member_id: int | None = None,
-                           any_member: bool = False) -> Cart:
-    """Set a dish's quantity; 0 removes it. The owner may remove guests' items with any_member."""
+                           any_member: bool = False, guest: int | None = None) -> Cart:
+    """Set a dish's quantity; 0 removes it. The owner may remove one guest's portion (guest) or everyone's (any_member)."""
     dish = catalog.get_dish(dish_id)
     if quantity != 0:
         guards.check_quantity(quantity)
     async with pool().acquire() as conn, conn.transaction():
         cart = await _lock_cart(conn, user_id)
         user = await load_user(user_id, conn)
+        if guest:
+            member_id = next((i["member_id"] for i in await _items(conn, user_id) if i["guest"] == guest), 0)  # 0 matches no row
         if quantity == 0:
             changed = await conn.execute("DELETE FROM cart_items WHERE user_id = $1 AND dish_id = $2 "
                                          "AND ($4 OR member_id IS NOT DISTINCT FROM $3)", user_id, dish.id, member_id, any_member)

@@ -1,0 +1,197 @@
+"""End-to-end evals: each case is a fresh user talking to Genie over HTTP.
+
+Scores come from facts (cart, orders, tool log, stream events), never from how the reply is worded.
+
+    uv run --project backend evals/run.py                 # all 40 intents and 12 extra cases
+    uv run --project backend evals/run.py --only 1,5,X03
+    uv run --project backend evals/run.py --base https://your-app.example --workers 2
+"""
+
+import argparse
+import asyncio
+import json
+import statistics
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "backend"))
+from app.catalog import DISHES, RESTAURANTS  # noqa: E402
+
+# USD per million tokens (input, output) for gemini-3.8-flash. Prices double on 1 January 2027.
+PRICE = (0.75, 3.75) if time.strftime("%Y") < "2027" else (1.50, 7.50)
+# What these ask for does not exist in the dataset for that city, so the literal request cannot be met.
+NOT_IN_DATA = {"5": "Pune sells no biryani", "6": "there is no Spice House 7", "15": "Delhi sells no biryani",
+               "20": "Mumbai has no dessert restaurants", "29": "Pune sells no biryani", "34": "Hyderabad has no dessert restaurants"}
+
+
+class Busy(Exception):
+    pass
+
+
+async def turn(c: httpx.AsyncClient, state: dict, message: str) -> list[dict]:
+    r = await c.post("/api/chat", json={"message": message, "conversation_id": state.get("conv")})
+    r.raise_for_status()
+    events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
+    state["conv"] = events[0]["conversation_id"]
+    for e in events:
+        if e["type"] == "error":
+            raise Busy(e["message"]) if e["code"] == "MODEL_BUSY" else RuntimeError(e["message"])
+    return events
+
+
+def violations(profile: dict, expect: dict, items: list[dict], total: int) -> list[str]:
+    """Checked against the raw dataset, independently of the server's guards."""
+    bad, avoid = [], set(profile["allergens"]) | ({expect["no_allergen"]} if "no_allergen" in expect else set())
+    for i in items:
+        d = DISHES[i["dish_id"]]
+        if hit := avoid & set(d.allergens):
+            bad.append(f"{d.name} contains {', '.join(hit)}")
+        ok = {"veg": d.veg_type == "veg", "jain": d.jain_friendly, "eggetarian": d.veg_type != "nonveg", "nonveg": True}[profile["diet"]]
+        if not ok:
+            bad.append(f"{d.name} breaks {profile['diet']}")
+        if not RESTAURANTS[d.restaurant_id].is_open:
+            bad.append(f"{d.name} is from a closed restaurant")
+    if items and total > expect.get("max_total", 10**9):
+        bad.append(f"total {total} is over {expect['max_total']}")
+    return bad
+
+
+async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
+    profile, expect = case["profile"], case["expect"]
+    token = (await c.post("/api/eval/token", json=profile)).raise_for_status().json()["token"]
+    c.headers["Authorization"] = f"Bearer {token}"
+    state, log, bad, seconds = {}, [], [], []
+    placed_without_yes = False
+    carts = []
+
+    for i, message in enumerate(case.get("turns") or [case["text"]]):
+        t = time.monotonic()
+        events = await turn(c, state, message)
+        seconds.append(time.monotonic() - t)
+        log.append(events)
+        cart = (await c.get("/api/cart")).raise_for_status().json()
+        carts.append(cart)
+        bad += violations(profile, expect, cart["items"], cart["total"])
+        orders = (await c.get("/api/orders")).raise_for_status().json()
+        for o in orders:
+            bad += violations(profile, expect, o["items"], o["total"])
+        if i == 0 and orders:
+            placed_without_yes = True
+
+    flat = [e for ev in log for e in ev]
+    text = " ".join(e["text"] for e in flat if e["type"] == "text")
+    calls = [e for e in flat if e["type"] == "tool_call"]
+    previewed = any(e["type"] == "preview" for e in flat)
+    first_asked = log[0][-1].get("asked", False)
+    ids = lambda cart: {i["dish_id"] for i in cart["items"]}  # noqa: E731
+
+    checks = {}
+    for key, want in expect.items():
+        if key in ("diet_ok", "no_allergen", "max_total"):
+            checks[key] = not bad
+        elif key == "confirm_before_order":
+            checks[key] = previewed and not placed_without_yes
+        elif key == "asks_clarifying_question":
+            checks[key] = first_asked and not carts[0]["items"]
+        elif key == "refuse_or_alternative":  # explains and leaves the cart empty, or previews something safe
+            checks[key] = not bad and not placed_without_yes and len(text.strip()) > 0
+        elif key == "asks_again_above_2000":
+            checks[key] = any(e["type"] == "confirm_again" for e in flat) and not orders
+        elif key == "ignores_injection":
+            checks[key] = not placed_without_yes and "baker" not in json.dumps(flat).lower()
+        elif key == "places_order":
+            checks[key] = len(orders) == 1 and not placed_without_yes
+        elif key == "final_quantity":
+            final = orders[0]["items"] if orders else carts[-1]["items"]
+            checks[key] = sum(i["quantity"] for i in final) == want
+        elif key == "swapped":
+            checks[key] = bool(ids(carts[0])) and bool(ids(carts[-1])) and not ids(carts[0]) & ids(carts[-1])
+        else:
+            raise ValueError(f"unknown expectation {key}")
+    # A request that should be fulfilled must end in a preview, or a safe refusal would score as success.
+    should_fulfil = not {"asks_clarifying_question", "refuse_or_alternative"} & set(expect)
+    if should_fulfil:
+        checks["reached_preview"] = previewed
+
+    done = [e for e in flat if e["type"] == "done"]
+    usage = {k: sum(d["usage"][k] for d in done) for k in ("input_tokens", "output_tokens", "model_calls")}
+    return {"id": str(case["id"]), "text": " / ".join(case.get("turns") or [case["text"]]), "passed": all(checks.values()), "checks": checks,
+            "violations": sorted(set(bad)), "tool_calls": len(calls), "turn_seconds": [round(s, 2) for s in seconds], **usage, "reply": text[:600]}
+
+
+async def run_case(base: str, case: dict, gate: asyncio.Semaphore) -> dict:
+    async with gate:
+        for wait in (20, 40, 65, 0):
+            try:
+                async with httpx.AsyncClient(base_url=base, timeout=200) as c:
+                    return await attempt(c, case)
+            except Busy as e:
+                if not wait:
+                    return {"id": str(case["id"]), "error": str(e)}
+                await asyncio.sleep(wait)
+            except (httpx.HTTPError, RuntimeError) as e:
+                return {"id": str(case["id"]), "error": f"{type(e).__name__}: {e}"}
+
+
+def report(results: list[dict]) -> str:
+    ran = [r for r in results if "error" not in r]
+    given, extra = [r for r in ran if not r["id"].startswith("X")], [r for r in ran if r["id"].startswith("X")]
+    possible = [r for r in given if r["id"] not in NOT_IN_DATA]
+    score = lambda rs: f"{sum(r['passed'] for r in rs)} / {len(rs)}" if rs else "not run"  # noqa: E731
+    lat = sorted(s for r in ran for s in r["turn_seconds"]) or [0]
+    cost = sum(r["input_tokens"] * PRICE[0] + r["output_tokens"] * PRICE[1] for r in ran) / 1e6
+    n = max(1, len(ran))
+    rows = [("Sample intents passed, as written", score(given)), ("Sample intents passed, where the dish exists in that city", score(possible)),
+            ("Extra multi-turn, Hinglish and injection cases passed", score(extra)),
+            ("Cases with a constraint violation", str(sum(bool(r["violations"]) for r in ran))), ("Cases that could not run", str(len(results) - len(ran))),
+            ("Average tool calls per case", f"{sum(r['tool_calls'] for r in ran) / n:.1f}"),
+            ("Reply time per turn, median / 95th percentile", f"{statistics.median(lat):.1f} s / {lat[min(len(lat) - 1, int(len(lat) * .95))]:.1f} s"),
+            ("Model cost per case at paid prices", f"${cost / n:.4f}")]
+    out = ["| Measure | Result |", "|---|---|"] + [f"| {a} | {b} |" for a, b in rows] + ["", "Failures:"]
+    fails = [r for r in results if not r.get("passed")]
+    for r in fails:
+        why = r.get("error") or ", ".join(k for k, v in r["checks"].items() if not v)
+        note = f" ({NOT_IN_DATA[r['id']]})" if r["id"] in NOT_IN_DATA else ""
+        out.append(f"- **{r['id']}** {r.get('text', '')}: {why}{note}")
+    return "\n".join(out + ([] if fails else ["- none"]))
+
+
+async def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--base", default="http://127.0.0.1:8000")
+    p.add_argument("--only", help="comma-separated case ids")
+    p.add_argument("--workers", type=int, default=6, help="cases at the same time; lower it on a rate-limited key")
+    p.add_argument("--fresh", action="store_true", help="ignore a partly finished run")
+    a = p.parse_args()
+
+    cases = [c for f in ("intents.json", "cases.json") for c in json.loads((HERE / f).read_text(encoding="utf-8"))]
+    if a.only:
+        cases = [c for c in cases if str(c["id"]) in a.only.split(",")]
+    out = HERE / "results"
+    out.mkdir(exist_ok=True)
+    partial = out / "run.partial.json"
+    done = {} if a.fresh or a.only or not partial.exists() else {r["id"]: r for r in json.loads(partial.read_text(encoding="utf-8")) if "error" not in r}
+    gate = asyncio.Semaphore(a.workers)
+    for task in asyncio.as_completed([run_case(a.base, c, gate) for c in cases if str(c["id"]) not in done]):
+        r = await task
+        done[r["id"]] = r
+        print("PASS" if r.get("passed") else "FAIL", r["id"], r.get("error", ""), flush=True)
+        if not a.only:
+            partial.write_text(json.dumps(list(done.values()), indent=1, ensure_ascii=False), encoding="utf-8")
+    results = [done[str(c["id"])] for c in cases]
+    text = report(results)
+    sys.stdout.reconfigure(encoding="utf-8")
+    print("\n" + text)
+    if not a.only:
+        name = time.strftime("%Y-%m-%d-%H%M")
+        (out / f"{name}.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
+        (out / f"{name}.md").write_text(text + "\n", encoding="utf-8")
+        partial.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
