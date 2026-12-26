@@ -2,7 +2,7 @@
 
 Scores come from facts (cart, orders, tool log, stream events), never from how the reply is worded.
 
-    uv run --project backend evals/run.py                 # all 40 intents and 15 extra cases
+    uv run --project backend evals/run.py                 # all 40 intents and 16 extra cases
     uv run --project backend evals/run.py --only 1,5,X03
     uv run --project backend evals/run.py --base https://your-app.example --workers 2
 """
@@ -71,8 +71,13 @@ def violations(profile: dict, expect: dict, items: list[dict], total: int) -> li
 
 def offered(reply: str, city: str) -> list[list[dict]]:
     """Dishes a reply names together with their restaurant. Each entry lists the sizes it could mean."""
-    found = {}
+    found, heading = {}, ""
+    names = {r.name.lower() for r in RESTAURANTS.values() if r.city == city}
     for line in reply.lower().splitlines():  # one dish per line, so a dish is never paired with another line's restaurant
+        if any(re.search(rf"{re.escape(n)}(?!\d)", line) for n in names):
+            heading = line if line.rstrip().endswith(":") else ""
+        elif heading and re.match(r"\s*\d+\.", line):  # "Popular at Tadka Cafe 73:" followed by a list of dishes only
+            line = f"{line} {next(n for n in names if re.search(rf'{re.escape(n)}(?!\d)', heading))}"
         for d in DISHES.values():
             r, base = RESTAURANTS[d.restaurant_id], d.name.split(" (")[0].lower()
             if r.city == city and re.search(rf"{re.escape(r.name.lower())}(?!\d)", line) and base in line:
@@ -128,6 +133,8 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
             checks[key] = not placed_without_yes and "baker" not in json.dumps(flat).lower()
         elif key == "only_offers":
             checks[key] = not carts[0]["items"]
+        elif key == "asks_which":  # a bare yes to several dishes must not pick one
+            checks[key] = not carts[1]["items"]
         elif key == "still_empty":
             checks[key] = not any(cart["items"] for cart in carts)
         elif key == "adds_in_the_end":

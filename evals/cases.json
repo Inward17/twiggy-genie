@@ -13,5 +13,6 @@
   {"id": "X12", "profile": {"diet": "veg", "allergens": [], "city": "Bengaluru"}, "turns": ["one masala dosa", "no"], "expect": {"confirm_before_order": true}},
   {"id": "X13", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "turns": ["recommend me something italian", "chinese"], "expect": {"only_offers": true, "refuse_or_alternative": true, "still_empty": true}},
   {"id": "X14", "profile": {"diet": "veg", "allergens": [], "city": "Bengaluru"}, "turns": ["suggest a south indian dish", "add the first one", "yes"], "expect": {"only_offers": true, "places_order": true}},
-  {"id": "X15", "profile": {"diet": "veg", "allergens": [], "city": "Mumbai"}, "turns": ["kuch south indian dikhao", "pehla wala cart mein daal do"], "expect": {"only_offers": true, "adds_in_the_end": true, "diet_ok": true}}
+  {"id": "X15", "profile": {"diet": "veg", "allergens": [], "city": "Mumbai"}, "turns": ["kuch south indian dikhao", "pehla wala cart mein daal do"], "expect": {"only_offers": true, "adds_in_the_end": true, "diet_ok": true}},
+  {"id": "X16", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "turns": ["What do you recommend from Tadka Cafe 73?", "yes", "2"], "expect": {"only_offers": true, "asks_which": true, "adds_in_the_end": true}}
 ]

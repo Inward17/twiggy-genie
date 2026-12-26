@@ -80,7 +80,7 @@ uv run --project backend evals/traps.py [URL]     # safety checks over MCP, no m
 uv run --project backend evals/run.py [--base URL] [--workers 2]   # Genie, end to end
 ```
 
-The evals run the 40 sample intents and 15 extra cases (multi-turn edits, Hinglish, injected restaurants, large orders). Each case is a new user talking to Genie over HTTP. Scores come from the cart, the orders and the tool log, checked against the raw dataset, not from the wording of replies.
+The evals run the 40 sample intents and 16 extra cases (multi-turn edits, Hinglish, injected restaurants, large orders). Each case is a new user talking to Genie over HTTP. Scores come from the cart, the orders and the tool log, checked against the raw dataset, not from the wording of replies.
 
 Six sample intents ask for something the dataset does not have in that city, such as biryani in Pune, so results are shown with and without them.
 
@@ -102,7 +102,7 @@ Full run of all 55 cases on 26 December 2026 (run 6):
 | Reply time when the model is used, median / 95th percentile | 5.8 s / 13.0 s |
 | Model cost per case at paid prices | $0.0031 |
 
-Six of the seven failures are the intents above that ask for something their city does not have (5, 6, 15, 20, 29 and 34). Genie says so and offers something else, and the cart stays empty. The seventh, X05, was a scoring mistake: a correct Hinglish reply was read as English because the word list lacked "kaunsa" and "karun". The list was extended after this run and X05 then passed on its own.
+Six of the seven failures are the intents above that ask for something their city does not have (5, 6, 15, 20, 29 and 34). Genie says so and offers something else, and the cart stays empty. The seventh, X05, was a scoring mistake: a correct Hinglish reply was read as English because the word list lacked "kaunsa" and "karun". The list was extended after this run and X05 then passed on its own. X16 was added later, after a user said "yes" to three dishes and Genie picked one for them. Code now asks which one.
 
 What six full runs changed ([all results](evals/results)):
 

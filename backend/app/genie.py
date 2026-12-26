@@ -42,6 +42,9 @@ CART_TOOLS = {"add_to_cart", "update_cart_item"}
 ASK = {"English": "What would you like to eat? You can name a dish, a cuisine or a budget.",
        "Hinglish": "Aap kya khana chahenge? Koi dish, cuisine ya budget bata dijiye.",
        "Hindi": "आप क्या खाना चाहेंगे? कोई डिश, कुज़ीन या बजट बता दीजिए।"}
+WHICH = {"English": "Which one would you like? Tell me the number or the name.",
+         "Hinglish": "Inme se kaunsa chahiye? Number ya naam bata dijiye.",
+         "Hindi": "इनमें से कौन सा चाहिए? नंबर या नाम बता दीजिए।"}
 NO_MODEL = {"English": ("My AI helper is not available right now, so I searched the menus for you:", "You can add any of these from the restaurant's menu."),
             "Hinglish": ("Mera AI helper abhi available nahi hai, isliye maine menus mein search kiya:", "Aap inhe restaurant ke menu se add kar sakte hain."),
             "Hindi": ("मेरा AI हेल्पर अभी उपलब्ध नहीं है, इसलिए मैंने मेन्यू में खोजा:", "आप इन्हें रेस्टोरेंट के मेन्यू से जोड़ सकते हैं।")}
@@ -56,7 +59,7 @@ How to work
 - When may_add_to_cart is true, the user has asked for food. Pick the best match yourself, add it to the cart and call
   preview_order. Do not ask which one they would like.
 - When may_add_to_cart is false, the user is only looking. Search, then offer two or three dishes as a short numbered list,
-  each with its restaurant and price, and ask which one to add. Never say that something was added.
+  each with its restaurant and price like ₹250, and ask which one to add. Never say that something was added.
 - ASK exactly one short question, and call no tools, when there is nothing to go on: "something nice", "I'm hungry", or
   "make it two" or "the usual" with an empty cart and no past order.
 - If your last message was already a question, do not ask it again. Offer real dishes instead.
@@ -275,9 +278,12 @@ class Turn:
     def recent(self) -> dict:
         return {k: v for m in self.conv["history"][-6:] for k, v in m.get("seen", {}).items()}
 
+    def last_reply(self) -> str:
+        return next((m["text"] for m in reversed(self.conv["history"]) if m["role"] == "assistant"), "")
+
     def offered(self) -> list[str]:
         """Dishes named in Genie's last message."""
-        last = next((m["text"].lower() for m in reversed(self.conv["history"]) if m["role"] == "assistant"), "")
+        last = self.last_reply().lower()
         names = {v.split(" at ")[0] for v in self.recent().values()}
         return [n for n in names if n.split(" (")[0].lower() in last]
 
@@ -335,6 +341,14 @@ class Turn:
         if understand.is_vague(message) and not cart["items"] and not self.conv["asked"] and not offered:
             yield self.say(ASK[understand.language(message)])
             return
+        # A bare "yes" to several dishes picks none of them. Code asks, so the model never guesses.
+        if understand.names_no_dish(message):
+            choices = re.findall(r"(?m)^\s*\d+\. .+$", self.last_reply()) if offered else []
+            if not choices:
+                choices = [f"{n}. {name}" for n, name in enumerate(dict.fromkeys(o.split(" (")[0] for o in offered), 1)]
+            if len(choices) > 1:
+                yield self.say(WHICH[understand.language(message)] + "\n\n" + "\n".join(c.strip() for c in choices))
+                return
         missing = understand.not_sold_here(message, self.user.city)
         may_add = understand.wants_in_cart(message, offered) and not missing  # never swap in something they did not ask for
         withheld = {"place_order"} if may_add else {"place_order", "add_to_cart"}

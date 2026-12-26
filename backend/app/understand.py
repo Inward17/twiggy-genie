@@ -114,12 +114,15 @@ _ORDER = re.compile(r"\b(?:add|buy|reorder|swap|replace|switch|order(?!s)|(?:get
 _NOT_ORDER = re.compile(r"(?:\b(?:dont|do not|not|never|without|my|this|that|last|previous|past|current|cancel|track|the)(?: (?:last|past|current|previous))?) $")
 _BROWSE = re.compile(r"\b(?:recommend|suggest|show|what|whats|which|should|option|list|idea|tell|is there|are there|do you|how|why|when|where|kya|kaun\w*|dikha\w*|bata\w*)\b|क्या|दिखा|बता")
 _PICK = re.compile(r"\b(?:first|second|third|last|1st|2nd|3rd|both|this|that|it|wala|wali|pehla|pehle|dusra|doosra|teesra|yes|yeah|yep|sure|ok|okay|haan|han)\b")
+_NUMBER = re.compile(r"(?:(?:add|number|option|the) )*(?:\d|one|two|three|ek|do|teen)(?: please)?")
 _NOT_PICK = re.compile(r"\b(?:no|not|nahi|nahin|more|less|other|another|else|cheaper|different)\b")
 
 
 def wants_in_cart(text: str, offered: tuple[str, ...] | list[str] = ()) -> bool:
     """True when the user asks for food, not for ideas. `offered` is the dishes Genie's last message named."""
     t = _stem(text.replace("’", "'"))
+    if offered and _NUMBER.fullmatch(t):
+        return True
     browse = _BROWSE.search(t)
     for m in _ORDER.finditer(t):
         before, after = t[:m.start()], t[m.end():]
@@ -187,6 +190,11 @@ def is_yes(text: str) -> bool:
     if t.strip(" .!").lower() in ("place it", "place order", "place the order", "order it", "go ahead", "kar do", "order kar do", "👍"):
         return True
     return _only(t, _YES, _YES_FILL)
+
+
+def names_no_dish(text: str) -> bool:
+    """'Yes', 'ok add it' or 'that one': agreement that does not say which dish, so it is only clear when one was offered."""
+    return is_yes(text) or _only(text, _YES | {"add", "it", "that", "this"}, _YES_FILL | {"cart", "in", "one"})
 
 
 def is_no(text: str) -> bool:

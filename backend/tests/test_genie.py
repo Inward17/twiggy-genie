@@ -176,6 +176,30 @@ async def test_without_a_model_genie_still_finds_safe_dishes(user, monkeypatch, 
     assert events[-1]["without_model"] and (await u.ok("view_cart"))["items"] == []
 
 
+@pytest.mark.parametrize("unclear", ["yes", "ok add it", "haan"])
+async def test_yes_to_several_dishes_asks_which(user, script, unclear):
+    steps, shown = script
+    u = await user()
+    steps += [[tool("search_restaurants", query="masala dosa")], [text("1. Masala Dosa at Chaat Hub 1, ₹343\n2. Mysore Masala Dosa at Chaat Hub 1, ₹343\n\nAdd any of these?")]]
+    await say(u, "show me masala dosa")
+    before = len(shown)
+    said = "".join(e["text"] for e in await say(u, unclear) if e["type"] == "text")
+    assert len(shown) == before and "1. Masala Dosa" in said and "2. Mysore" in said
+    assert (await u.ok("view_cart"))["items"] == []
+    steps += [[text("Adding it.")]]
+    await say(u, "2")
+    assert "add_to_cart" in shown[-1]["tools"]
+
+
+async def test_yes_to_one_dish_can_add_it(user, script):
+    steps, shown = script
+    u = await user()
+    steps += [[tool("search_restaurants", query="kadai paneer")], [text("Would you like Kadai Paneer?")], [text("Adding it.")]]
+    await say(u, "show me kadai paneer")
+    await say(u, "yes")
+    assert "add_to_cart" in shown[-1]["tools"]
+
+
 async def test_code_asks_once_when_there_is_nothing_to_go_on(user, script):
     steps, shown = script
     steps += [[text("Any cuisine?")], [text("ok")]]
