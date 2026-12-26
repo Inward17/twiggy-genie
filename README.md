@@ -87,7 +87,7 @@ Six sample intents ask for something the dataset does not have in that city, suc
 ### Results
 
 <!-- results -->
-Full run of all 52 cases on 26 December 2026:
+Full run of all 52 cases on 26 December 2026, before the "offer first" change listed below:
 
 | Measure | Result |
 |---|---|
@@ -110,7 +110,8 @@ What four full runs changed ([all results](evals/results)):
 | 1 | 26 of 51 completed cases answered an English request in Hinglish. The scoring did not check for it. | Code detects the language and tells the model. Every case is scored for it. |
 | 2 | "Something nice" and "make it two" with an empty cart sometimes got a dish instead of a question. Nine cases did not finish because the connection dropped. | Code decides when to ask. |
 | 3 | Scored well, but four replies showed internal instructions or markers to the user. | Code asks that question itself, with no model call. Replies are scored for leaked text. |
-| 4 | The results above. | |
+| 4 | The results above. | Later, a user typed "chinese" and found a dish in the cart. Genie now offers dishes first and adds one only when asked. |
+| 5 | Not finished: the free Gemini key ran out for the day. 32 of 55 cases ran, and 28 passed with no constraint violations. The other 4 ask for food their city does not have. | The remaining cases will be run next. |
 
 Replies vary between runs, so expect small differences. Reply times leave out waiting for free-tier request slots.
 <!-- /results -->

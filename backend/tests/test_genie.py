@@ -55,7 +55,7 @@ async def test_order_needs_a_yes_to_a_seen_preview(user, script):
     steps, shown = script
     u = await user()
     steps += [[tool("add_to_cart", dish_id="D0001")], [text("Shall I place it?")]]  # model forgets the preview
-    ev = await say(u, "mysore masala dosa")
+    ev = await say(u, "one mysore masala dosa")
     assert "preview" in kinds(ev), "code must preview a changed cart"
     assert "place_order" not in shown[0]["tools"]
     assert await orders(u) == 0
@@ -67,7 +67,7 @@ async def test_yes_with_an_edit_is_not_a_yes(user, script):
     steps, _ = script
     u = await user()
     steps += [[tool("add_to_cart", dish_id="D0001"), tool("preview_order")], [text("Place it?")]]
-    await say(u, "mysore masala dosa")
+    await say(u, "one mysore masala dosa")
     steps += [[tool("update_cart_item", dish_id="D0001", quantity=2)], [text("Two now. Place it?")]]
     ev = await say(u, "yes but make it two")
     assert await orders(u) == 0
@@ -78,7 +78,7 @@ async def test_yes_to_something_else_does_not_order(user, script):
     steps, _ = script
     u = await user()
     steps += [[tool("add_to_cart", dish_id="D0001")], [text("Place it?")]]
-    ev = await say(u, "dosa")
+    ev = await say(u, "a dosa")
     cid = next(e for e in ev if e["type"] == "preview")["preview"]["confirmation_id"]
     steps += [[text("About 40 minutes. Want a dessert too?")]]
     await say(u, "how long will it take?")
@@ -164,6 +164,20 @@ async def test_code_asks_once_when_there_is_nothing_to_go_on(user, script):
     assert len(shown) == 2
 
 
+async def test_looking_does_not_fill_the_cart(user, script):
+    steps, shown = script
+    u = await user()
+    for message in ("recommend me something italian", "chinese"):  # the model tries to add anyway
+        steps += [[tool("add_to_cart", dish_id="D0001")], [text("Which one?")]]
+        await say(u, message)
+        assert "add_to_cart" not in shown[-1]["tools"] and not (await u.ok("view_cart"))["items"]
+    steps += [[tool("search_restaurants", query="mysore masala dosa")], [text("Mysore Masala Dosa. Shall I add it?")]]
+    await say(u, "south indian")
+    steps += [[tool("add_to_cart", dish_id="D0001")], [text("Place it?")]]
+    ev = await say(u, "the first one")
+    assert "preview" in kinds(ev) and len((await u.ok("view_cart"))["items"]) == 1
+
+
 async def test_stray_marker_is_removed(user, script):
     steps, _ = script
     steps += [[text("_not_the_"), text("end_thought\n_not_the_end_thought\nHere "), text("you go.")]]
@@ -175,7 +189,7 @@ async def test_no_keeps_the_cart(user, script):
     steps, _ = script
     u = await user()
     steps += [[tool("add_to_cart", dish_id="D0001")], [text("Place it?")]]
-    await say(u, "dosa")
+    await say(u, "a dosa")
     await say(u, "no")
     assert await orders(u) == 0 and len((await u.ok("view_cart"))["items"]) == 1
 
@@ -185,7 +199,7 @@ async def test_words_become_rules_without_the_model(user, script):
     u = await user()
     peanut = next(d for d in MENUS["R001"] if "peanut" in d.allergens)
     steps += [[tool("add_to_cart", dish_id=peanut.id)], [text("Sorry, that has peanut.")]]  # model ignores the allergy
-    ev = await say(u, "south indian under 400, I am allergic to peanuts")
+    ev = await say(u, "order south indian under 400, I am allergic to peanuts")
     assert any(e["type"] == "tool_result" and not e["ok"] and "ALLERGEN" in e["summary"] for e in ev)
     cart = await u.ok("view_cart")
     assert cart["items"] == [] and set(cart["extra_rules"]) == {"avoid: peanut", "maximum total: ₹400"}

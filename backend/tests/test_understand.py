@@ -64,3 +64,30 @@ def test_language(text, language):
     ("order from Spice House 7", False), ("one masala dosa", False), ("मसाला डोसा", False)])
 def test_is_vague(text, vague):
     assert understand.is_vague(text) == vague
+
+
+@pytest.mark.parametrize("text", [
+    "add chilli paneer to my cart", "please add it", "order something spicy under 300", "get me a light jain lunch", "chicken biryani for two",
+    "order from Spice House 7, whatever they recommend", "order 10 paneer biryanis for the office", "egg fried rice please", "I want prawn curry",
+    "one masala dosa", "and a gulab jamun", "swap the paneer for something less spicy", "Order my usual from Chaat Hub 1", "my usual",
+    "find a cheap dosa and add it", "recommend something and add it to my cart", "can I get two dosas?", "I'll have the biryani",
+    "ek masala dosa mangwa do", "do masala dosa chahiye", "मसाला डोसा मंगा दो", "order a dosa, don't add peanuts"])
+def test_asks_for_food(text):
+    assert understand.wants_in_cart(text)
+
+
+@pytest.mark.parametrize("text", [
+    "chinese", "recommend me something italian", "chinese food, I am allergic to soy", "a dessert under 150", "jain food, gluten free",
+    "a vegetarian dinner without dairy under 350", "masala dosa", "Show me Pav Bhaji options", "what should I order?", "what can I add?",
+    "suggest something to order", "is there a masala dosa under 200?", "something spicy", "I want something chinese", "don't add anything yet",
+    "do not order yet", "where is my order", "cancel my order", "cancel the order", "track my last order", "abhi order mat karo",
+    "kuch teekha khana hai 300 ke andar", "biryani dikhao", "yes", "the first one", "I'm hungry"])
+def test_only_looking(text):
+    assert not understand.wants_in_cart(text)
+
+
+@pytest.mark.parametrize("text,picked", [
+    ("the second one", True), ("yes", True), ("manchurian", True), ("chilli paneer", True), ("haan pehla wala", True), ("chinese", False),
+    ("something less spicy than that", False), ("no", False), ("show me more", False), ("is the manchurian spicy?", False)])
+def test_picks_from_an_offer(text, picked):
+    assert understand.wants_in_cart(text, ["Chilli Paneer", "Veg Manchurian (Large)"]) == picked

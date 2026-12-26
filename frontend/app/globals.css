@@ -71,9 +71,8 @@ h1, h2, h3 {
   font-family: var(--font-baloo);
   line-height: 1.15;
 }
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 @layer components {
   .btn-main, .btn-quiet, .btn-danger { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:opacity-50; }

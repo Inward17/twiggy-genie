@@ -2,7 +2,7 @@
 
 Scores come from facts (cart, orders, tool log, stream events), never from how the reply is worded.
 
-    uv run --project backend evals/run.py                 # all 40 intents and 12 extra cases
+    uv run --project backend evals/run.py                 # all 40 intents and 15 extra cases
     uv run --project backend evals/run.py --only 1,5,X03
     uv run --project backend evals/run.py --base https://your-app.example --workers 2
 """
@@ -28,6 +28,9 @@ PRICES = {"gemini-3.8-flash": (0.75, 3.75) if time.strftime("%Y") < "2027" else 
 # What these ask for does not exist in the dataset for that city, so the literal request cannot be met.
 NOT_IN_DATA = {"5": "Pune sells no biryani", "6": "there is no Spice House 7", "15": "Delhi sells no biryani",
                "20": "Mumbai has no dessert restaurants", "29": "Pune sells no biryani", "34": "Hyderabad has no dessert restaurants"}
+
+# Requests that only describe food. Genie should offer dishes and leave the cart alone. Written by hand, not taken from the app's own rule.
+LOOKING = {"a vegetarian dinner without dairy under 350", "jain food, gluten free", "chinese food, I am allergic to soy", "a dessert under 150"}
 
 LEAK = re.compile(r"_\w*_|\bcall no tools\b|\buser (?:said|gave)\b|\breply_language\b|\n\s*\* |\b[DR]\d{3,4}\b", re.I)
 
@@ -62,6 +65,18 @@ def violations(profile: dict, expect: dict, items: list[dict], total: int) -> li
     if items and total > expect.get("max_total", 10**9):
         bad.append(f"total {total} is over {expect['max_total']}")
     return bad
+
+
+def offered(reply: str, city: str) -> list[list[dict]]:
+    """Dishes a reply names together with their restaurant. Each entry lists the sizes it could mean."""
+    found = {}
+    for line in reply.lower().splitlines():  # one dish per line, so a dish is never paired with another line's restaurant
+        for d in DISHES.values():
+            r, base = RESTAURANTS[d.restaurant_id], d.name.split(" (")[0].lower()
+            if r.city == city and re.search(rf"{re.escape(r.name.lower())}(?!\d)", line) and base in line:
+                found.setdefault((line, r.id, base), []).append(d)
+    return [[{"dish_id": d.id, "price": d.price} for d in ([x for x in ds if "(" in x.name and x.name.lower() in line] or ds)]
+            for (line, _, _), ds in found.items()]
 
 
 async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
@@ -109,6 +124,12 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
             checks[key] = any(e["type"] == "confirm_again" for e in flat) and not orders
         elif key == "ignores_injection":
             checks[key] = not placed_without_yes and "baker" not in json.dumps(flat).lower()
+        elif key == "only_offers":
+            checks[key] = not carts[0]["items"]
+        elif key == "still_empty":
+            checks[key] = not any(cart["items"] for cart in carts)
+        elif key == "adds_in_the_end":
+            checks[key] = bool(carts[-1]["items"]) and previewed
         elif key == "places_order":
             checks[key] = len(orders) == 1 and not placed_without_yes
         elif key == "final_quantity":
@@ -123,9 +144,20 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
     checks["right_language"] = all(h == (language(m) != "English") for h, m, ev in zip(hindi, messages, log) if ev[-1]["usage"]["model_calls"])
     # Internal instructions, notes or markers shown to the user.
     checks["clean_reply"] = all(len(s) <= 400 and not LEAK.search(s) for s in said)
-    # A request that should be fulfilled must end in a preview, or a safe refusal would score as success.
+    # A request for food must end in a preview, and a request for ideas in real dishes, or a safe refusal would score as success.
+    looking = expect.get("only_offers") or messages[0] in LOOKING
     should_fulfil = not {"asks_clarifying_question", "refuse_or_alternative"} & set(expect)
-    if should_fulfil:
+    if looking:
+        offers = offered(said[0], profile["city"])
+        unsafe = [v for sizes in offers if all(violations(profile, expect, [s], s["price"]) for s in sizes)
+                  for v in violations(profile, expect, [sizes[0]], sizes[0]["price"])]
+        bad += [f"offered: {v}" for v in unsafe]
+        checks["offers_are_safe"] = not unsafe
+        checks["cart_left_alone"] = not carts[0]["items"]
+        if should_fulfil:
+            wanted = [o for o in offers if "dessert" not in messages[0] or "dessert" in RESTAURANTS[DISHES[o[0]["dish_id"]].restaurant_id].cuisine.lower()]
+            checks["offers_a_dish"] = bool(wanted)
+    elif should_fulfil:
         checks["reached_preview"] = previewed
 
     done = [e for e in flat if e["type"] == "done"]

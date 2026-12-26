@@ -33,10 +33,12 @@ A model can be talked into anything a prompt can say, so a prompt rule such as "
 ## Ask or act
 
 - **Ask:** if the cart is empty and no word in the message names a dish, cuisine or preference ("something nice", "make it two"), code asks one fixed question without calling the model.
-- **Act:** anything else goes to the model, which searches, fills the cart and ends at a preview.
-- Genie does not ask twice in a row. After one question the model must choose sensibly and show a preview.
+- **Offer:** if the user is only looking ("chinese", "recommend something", "a dessert under 150"), the model searches and offers two or three dishes. It is not given `add_to_cart` for that message, so the cart cannot change.
+- **Act:** if the user asks for food ("add…", "order…", "chicken biryani for two") or picks a dish Genie just offered, the model adds it and the turn ends at a preview.
 
-A preview costs the user nothing to reject, so acting is safe. The asking rule started as a prompt instruction, but evals showed the model following it only some of the time.
+`understand.wants_in_cart` makes that choice from the user's words. When unsure it offers, because an extra question is a smaller mistake than an unwanted cart.
+
+Genie first added its best match for any cuisine or craving. A user who typed "chinese" and found a dish in the cart reported it as a bug, which is why offering exists. The asking rule started as a prompt instruction, but evals showed the model following it only some of the time.
 
 The reply language is also chosen in code and given to the model, for the same reason.
 

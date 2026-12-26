@@ -1,8 +1,9 @@
 """Plain-code reading of the user's words, for the things that must not depend on a model:
-allergies, diet, a stated maximum, and whether a message is really a yes."""
+allergies, diet, a stated maximum, whether they asked for something to go in the cart, and whether a message is really a yes."""
 
 import re
 
+from .catalog import DISHES
 from .guards import ALLERGEN_ALIASES
 
 # "no paneer" is usually taste, not a dairy allergy, so these words only count next to "allergic".
@@ -93,6 +94,48 @@ def is_vague(text: str) -> bool:
     """True when no word names a dish, a cuisine or any preference, so there is nothing to search for."""
     words = re.findall(r"[^\W\d_][\w']*", text.lower().replace("’", "'"))
     return bool(words) and all(w in _VAGUE for w in words)
+
+
+def _stem(text: str) -> str:
+    return " ".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") and w != "this" else w
+                    for w in re.findall(r"[\u0900-\u097f]+|[^\W_]+", text.lower().replace("'", "")))
+
+
+# "masala dosa", "chicken biryani" and so on, plus last words that name a dish by themselves.
+_NAMES = {_stem(d.name.split(" (")[0]) for d in DISHES.values()}
+_DISH = "(?:" + "|".join(sorted(_NAMES | {" ".join(n.split()[-2:]) for n in _NAMES} | {_stem(w) for w in (
+    "biryani dosa idli vada upma thali khichdi paratha noodles manchurian salad roll brownie jamun rice curry").split()}, key=len, reverse=True)) + ")"
+_COUNT = r"(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|char|paanch|\d{1,2})"
+_NAMED = re.compile(rf"\b{_COUNT} (?:\w+ ){{0,3}}?{_DISH}\b|\b{_DISH} for {_COUNT}\b"
+                    rf"|\b(?:i want|i need|id like|would like|please)\b.*\b{_DISH}\b|\b{_DISH}\b.*\b(?:please|chahiye|chahie)\b")
+_ORDER = re.compile(r"\b(?:add|buy|reorder|swap|replace|switch|order(?!s)|(?:get|give|bring|send) (?:me|us)|(?:can|could) (?:i|we) (?:get|have)|(?:ill|i will|well) (?:have|take)|"
+                    r"put .*\bcart|(?:my|the) usual|same again|mangwa\w*|manga\w*|(?:dal|daal|bhej|de) (?:do|dena|dijiye)|dedo|badal\w*)\b"
+                    r"|मंगा|मँगा|मंगवा|ऑर्डर|जोड़|डाल|दे दो|भेज")
+_NOT_ORDER = re.compile(r"(?:\b(?:dont|do not|not|never|without|my|this|that|last|previous|past|current|cancel|track|the)(?: (?:last|past|current|previous))?) $")
+_BROWSE = re.compile(r"\b(?:recommend|suggest|show|what|whats|which|should|option|list|idea|tell|is there|are there|do you|how|why|when|where|kya|kaun\w*|dikha\w*|bata\w*)\b|क्या|दिखा|बता")
+_PICK = re.compile(r"\b(?:first|second|third|last|1st|2nd|3rd|both|this|that|it|wala|wali|pehla|pehle|dusra|doosra|teesra|yes|yeah|yep|sure|ok|okay|haan|han)\b")
+_NOT_PICK = re.compile(r"\b(?:no|not|nahi|nahin|more|less|other|another|else|cheaper|different)\b")
+
+
+def wants_in_cart(text: str, offered: tuple[str, ...] | list[str] = ()) -> bool:
+    """True when the user asks for food, not for ideas. `offered` is the dishes Genie's last message named."""
+    t = _stem(text.replace("’", "'"))
+    browse = _BROWSE.search(t)
+    for m in _ORDER.finditer(t):
+        before, after = t[:m.start()], t[m.end():]
+        if (m[0] in ("order", "add") and _NOT_ORDER.search(before)) or re.match(r" (?:\w+ )?(?:mat|nahi|nahin)\b", after):
+            continue
+        # "recommend something to order" asks for ideas; "order what they recommend" and "find one and add it" do not.
+        if not (browse and browse.start() < m.start()) or re.search(r"\b(?:and|then|aur) $", before):
+            return True
+    if browse:
+        return False
+    if _NAMED.search(t):
+        return True
+    if not offered or "?" in text or _NOT_PICK.search(t):
+        return False
+    words = {w for name in offered for w in _stem(name.split(" (")[0]).split()}
+    return bool(_PICK.search(t) or words & set(t.split()))
 
 
 _YES = set("yes yep yeah yup ya ok okay sure confirm confirmed haan han haa ha ji theek thik sahi done proceed absolutely definitely".split())

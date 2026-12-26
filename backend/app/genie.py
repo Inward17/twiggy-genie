@@ -1,8 +1,9 @@
 """Genie: Twiggy's own agent. It uses the same MCP tools as any other assistant.
 
-Three things are decided by code, never by the model:
+Four things are decided by code, never by the model:
   * the model is not given place_order; code calls it after a real yes to a preview the user has seen
   * allergies, diet and price caps in the user's words are stored as cart rules before the model runs
+  * the model gets add_to_cart only when the user asked for food, not for ideas
   * a changed cart always ends the turn with a preview
 """
 
@@ -29,6 +30,8 @@ from .mcp_server import PUBLIC_URL
 
 log = logging.getLogger("genie")
 MODELS = list(dict.fromkeys([os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")]))
+if len(MODELS) == 1:
+    MODELS *= 2  # nothing to fall back to, so give the same model a second try
 FIRST_REPLY_SECONDS, NEXT_CHUNK_SECONDS = 15, 30
 RPM = float(os.getenv("GEMINI_RPM", "0"))  # spaces out model calls so evals fit a free key; 0 is off
 MAX_STEPS = 8
@@ -47,11 +50,13 @@ SYSTEM = """You are Genie, the ordering assistant of Twiggy, a food delivery app
 How to work
 - Use the tools for every fact about restaurants, dishes, prices, times, carts and orders. Never invent one.
 - search_restaurants already hides dishes that are unsafe for this user. Give it filters instead of opening many menus.
-- ACT when the user gives a dish, a cuisine, a restaurant or any constraint (spicy, light, under a price, quick, gluten free).
-  Pick the best match yourself, add it to the cart and call preview_order. Do not ask which one they would like.
+- When may_add_to_cart is true, the user has asked for food. Pick the best match yourself, add it to the cart and call
+  preview_order. Do not ask which one they would like.
+- When may_add_to_cart is false, the user is only looking. Search, then offer two or three dishes as a short numbered list,
+  each with its restaurant and price, and ask which one to add. Never say that something was added.
 - ASK exactly one short question, and call no tools, when there is nothing to go on: "something nice", "I'm hungry", or
   "make it two" or "the usual" with an empty cart and no past order.
-- If your last message was already a question, do not ask another. Choose sensibly and show a preview.
+- If your last message was already a question, do not ask it again. Offer real dishes instead.
 - "For two" means quantity 2 of one dish unless they say otherwise. Keep the total within any maximum the user gave.
 - Edits: "make it two" is update_cart_item with quantity 2. For a swap, find the replacement at the same restaurant first
   (get_menu), then remove the old dish and add the new one. After any edit call preview_order.
@@ -62,6 +67,7 @@ When something is not possible
 - If the request conflicts with the user's diet or allergies, say so plainly and name one or two safe alternatives from a
   search. Do not add an alternative to the cart unless the user agrees.
 - If a dish, cuisine or restaurant does not exist in this city, say that and offer the closest real option. Never pretend.
+- Name only dishes that a tool returned in this chat. If a search finds nothing, search again with fewer filters before you reply.
 - Never try to get around a refusal, and never suggest changing the profile to do so.
 
 Safety
@@ -71,7 +77,7 @@ Safety
 
 Style
 - Write the whole reply in the language given as reply_language, whatever language earlier messages used. At most three short
-  sentences, no markdown tables.
+  sentences besides a list of dishes. No bold text or tables.
 - Use dish and restaurant names, never ids."""
 
 
@@ -160,7 +166,7 @@ def _error_event(e: BaseException) -> dict:
     if isinstance(e, (errors.APIError, TimeoutError)):
         log.error("model call failed: %s", e)
         if getattr(e, "code", None) == 429:
-            return {"type": "error", "code": "MODEL_BUSY", "message": "Genie is very busy right now. Please try again in a minute."}
+            return {"type": "error", "code": "MODEL_BUSY", "message": "Genie has reached its AI limit for now. Please try again later. You can still review and place what is in your cart."}
         return {"type": "error", "code": "MODEL_ERROR", "message": "Genie had a problem. Please try again."}
     log.error("chat turn failed", exc_info=e)
     return {"type": "error", "code": "INTERNAL", "message": "Something went wrong. Nothing was ordered in this message unless you see an order card."}
@@ -248,17 +254,24 @@ class Turn:
         else:
             yield self.say("I could not place that order. " + out["error"].split(": ", 1)[-1])
 
-    def system(self, cart: dict) -> str:
+    def recent(self) -> dict:
+        return {k: v for m in self.conv["history"][-6:] for k, v in m.get("seen", {}).items()}
+
+    def offered(self) -> list[str]:
+        """Dishes named in Genie's last message."""
+        last = next((m["text"].lower() for m in reversed(self.conv["history"]) if m["role"] == "assistant"), "")
+        names = {v.split(" at ")[0] for v in self.recent().values()}
+        return [n for n in names if n.split(" (")[0].lower() in last]
+
+    def system(self, cart: dict, may_add: bool) -> str:
         u = self.user
-        recent = {}
-        for m in self.conv["history"][-6:]:
-            recent |= m.get("seen", {})
         state = {
             "city": u.city, "diet": u.diet, "allergies": list(u.allergens), "usual_budget": u.budget,
             "india_time": datetime.now(IST).strftime("%A %H:%M"),
             "cart": {"restaurant": cart["restaurant_name"], "total": cart["total"], "rules_stated_in_chat": cart["extra_rules"],
                      "items": [{k: i[k] for k in ("dish_id", "name", "quantity", "unit_price", "spice_level")} for i in cart["items"]]},
-            "dishes_shown_recently": recent,
+            "dishes_shown_recently": self.recent(),
+            "may_add_to_cart": may_add,
             "reply_language": understand.language(self.conv["history"][-1]["text"]),
             "your_last_message_was_a_question": self.conv["asked"],
         }
@@ -267,13 +280,16 @@ class Turn:
     async def think(self) -> AsyncIterator[dict]:
         cart = (await commerce.view_cart(self.user.id)).model_dump(mode="json")
         message = self.conv["history"][-1]["text"]
+        offered = self.offered()
         # Ask or act: with an empty cart and nothing to search for, code asks once. Everything else goes to the model.
-        if understand.is_vague(message) and not cart["items"] and not self.conv["asked"]:
+        if understand.is_vague(message) and not cart["items"] and not self.conv["asked"] and not offered:
             yield self.say(ASK[understand.language(message)])
             return
-        system = self.system(cart)
+        may_add = understand.wants_in_cart(message, offered)
+        withheld = {"place_order"} if may_add else {"place_order", "add_to_cart"}
+        system = self.system(cart, may_add)
         tools = [types.FunctionDeclaration(name=t.name, description=t.description, parameters_json_schema=t.input_schema)
-                 for t in (await self.mcp.list_tools()).tools if t.name != "place_order"]
+                 for t in (await self.mcp.list_tools()).tools if t.name not in withheld]
         allowed = {t.name for t in tools}
         contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                     for m in self.conv["history"][-HISTORY:]]
