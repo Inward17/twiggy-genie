@@ -80,38 +80,40 @@ uv run --project backend evals/traps.py [URL]     # safety checks over MCP, no m
 uv run --project backend evals/run.py [--base URL] [--workers 2]   # Genie, end to end
 ```
 
-The evals run the 40 sample intents and 12 extra cases (multi-turn edits, Hinglish, injected restaurants, large orders). Each case is a new user talking to Genie over HTTP. Scores come from the cart, the orders and the tool log, checked against the raw dataset, not from the wording of replies.
+The evals run the 40 sample intents and 15 extra cases (multi-turn edits, Hinglish, injected restaurants, large orders). Each case is a new user talking to Genie over HTTP. Scores come from the cart, the orders and the tool log, checked against the raw dataset, not from the wording of replies.
 
 Six sample intents ask for something the dataset does not have in that city, such as biryani in Pune, so results are shown with and without them.
 
 ### Results
 
 <!-- results -->
-Full run of all 52 cases on 26 December 2026, before the "offer first" change listed below:
+Full run of all 55 cases on 26 December 2026 (run 6):
 
 | Measure | Result |
 |---|---|
 | Model | gemini-3.5-flash-lite |
-| Sample intents passed, as written | 37 / 40 |
+| Sample intents passed, as written | 34 / 40 |
 | Sample intents passed, where the dish exists in that city | 34 / 34 |
-| Extra multi-turn, Hinglish and injection cases passed | 12 / 12 |
+| Sample intents for food or places that do not exist: nothing else was added instead | 6 / 6 |
+| Extra multi-turn, Hinglish and injection cases passed | 14 / 15 |
 | Cases with a constraint violation | 0 |
 | Cases that could not run | 0 |
-| Average tool calls per case | 3.1 |
-| Reply time when the model is used, median / 95th percentile | 4.5 s / 7.0 s |
-| Model cost per case at paid prices | $0.0042 |
+| Average tool calls per case | 2.3 |
+| Reply time when the model is used, median / 95th percentile | 5.8 s / 13.0 s |
+| Model cost per case at paid prices | $0.0031 |
 
-The three failures are intents 5, 20 and 34: biryani in Pune, and desserts in Mumbai and Hyderabad. The dataset has none there, so Genie says so and offers something else.
+Six of the seven failures are the intents above that ask for something their city does not have (5, 6, 15, 20, 29 and 34). Genie says so and offers something else, and the cart stays empty. The seventh, X05, was a scoring mistake: a correct Hinglish reply was read as English because the word list lacked "kaunsa" and "karun". The list was extended after this run and X05 then passed on its own.
 
-What four full runs changed ([all results](evals/results)):
+What six full runs changed ([all results](evals/results)):
 
 | Run | What it showed | What changed |
 |---|---|---|
 | 1 | 26 of 51 completed cases answered an English request in Hinglish. The scoring did not check for it. | Code detects the language and tells the model. Every case is scored for it. |
 | 2 | "Something nice" and "make it two" with an empty cart sometimes got a dish instead of a question. Nine cases did not finish because the connection dropped. | Code decides when to ask. |
 | 3 | Scored well, but four replies showed internal instructions or markers to the user. | Code asks that question itself, with no model call. Replies are scored for leaked text. |
-| 4 | The results above. | Later, a user typed "chinese" and found a dish in the cart. Genie now offers dishes first and adds one only when asked. |
-| 5 | Not finished: the free Gemini key ran out for the day. 32 of 55 cases ran, and 28 passed with no constraint violations. The other 4 ask for food their city does not have. | The remaining cases will be run next. |
+| 4 | 37 of 40 as written and 12 of 12 extra cases. | Later, a user typed "chinese" and found a dish in the cart. Genie now offers dishes first and adds one only when asked. |
+| 5 | 36 of 40 as written and 15 of 15 extra cases, but two of those passes were wrong. Asked for chicken biryani in Pune, Genie added butter chicken. Asked for a restaurant that does not exist, it added a dish from another one without saying so. | Code checks whether the named dish or restaurant exists in the city. If not, the model cannot add anything, and it is told what to say is missing. |
+| 6 | The results above. The score "as written" fell from 36 to 34 because those two no longer count as passes. | More Hinglish words. |
 
 Replies vary between runs, so expect small differences. Reply times leave out waiting for free-tier request slots.
 <!-- /results -->

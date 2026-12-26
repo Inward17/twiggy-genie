@@ -67,6 +67,7 @@ When something is not possible
 - If the request conflicts with the user's diet or allergies, say so plainly and name one or two safe alternatives from a
   search. Do not add an alternative to the cart unless the user agrees.
 - If a dish, cuisine or restaurant does not exist in this city, say that and offer the closest real option. Never pretend.
+  Everything in not_available_here is missing: start your reply by saying so, by name.
 - Name only dishes that a tool returned in this chat. If a search finds nothing, search again with fewer filters before you reply.
 - Never try to get around a refusal, and never suggest changing the profile to do so.
 
@@ -263,7 +264,7 @@ class Turn:
         names = {v.split(" at ")[0] for v in self.recent().values()}
         return [n for n in names if n.split(" (")[0].lower() in last]
 
-    def system(self, cart: dict, may_add: bool) -> str:
+    def system(self, cart: dict, may_add: bool, missing: list[str]) -> str:
         u = self.user
         state = {
             "city": u.city, "diet": u.diet, "allergies": list(u.allergens), "usual_budget": u.budget,
@@ -272,6 +273,7 @@ class Turn:
                      "items": [{k: i[k] for k in ("dish_id", "name", "quantity", "unit_price", "spice_level")} for i in cart["items"]]},
             "dishes_shown_recently": self.recent(),
             "may_add_to_cart": may_add,
+            "not_available_here": missing,
             "reply_language": understand.language(self.conv["history"][-1]["text"]),
             "your_last_message_was_a_question": self.conv["asked"],
         }
@@ -285,9 +287,10 @@ class Turn:
         if understand.is_vague(message) and not cart["items"] and not self.conv["asked"] and not offered:
             yield self.say(ASK[understand.language(message)])
             return
-        may_add = understand.wants_in_cart(message, offered)
+        missing = understand.not_sold_here(message, self.user.city)
+        may_add = understand.wants_in_cart(message, offered) and not missing  # never swap in something they did not ask for
         withheld = {"place_order"} if may_add else {"place_order", "add_to_cart"}
-        system = self.system(cart, may_add)
+        system = self.system(cart, may_add, missing)
         tools = [types.FunctionDeclaration(name=t.name, description=t.description, parameters_json_schema=t.input_schema)
                  for t in (await self.mcp.list_tools()).tools if t.name not in withheld]
         allowed = {t.name for t in tools}

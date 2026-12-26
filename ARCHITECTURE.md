@@ -36,6 +36,8 @@ A model can be talked into anything a prompt can say, so a prompt rule such as "
 - **Offer:** if the user is only looking ("chinese", "recommend something", "a dessert under 150"), the model searches and offers two or three dishes. It is not given `add_to_cart` for that message, so the cart cannot change.
 - **Act:** if the user asks for food ("add…", "order…", "chicken biryani for two") or picks a dish Genie just offered, the model adds it and the turn ends at a preview.
 
+If the dish or restaurant they name does not exist in their city, `understand.not_sold_here` catches it and the model only offers alternatives. It cannot add a substitute nobody asked for.
+
 `understand.wants_in_cart` makes that choice from the user's words. When unsure it offers, because an extra question is a smaller mistake than an unwanted cart.
 
 Genie first added its best match for any cuisine or craving. A user who typed "chinese" and found a dish in the cart reported it as a bug, which is why offering exists. The asking rule started as a prompt instruction, but evals showed the model following it only some of the time.

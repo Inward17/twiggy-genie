@@ -167,7 +167,8 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
         for m, (i, o) in d["usage"]["by_model"].items():
             by_model[m] = [by_model.get(m, [0, 0])[0] + i, by_model.get(m, [0, 0])[1] + o]
     return {"id": str(case["id"]), "text": " / ".join(case.get("turns") or [case["text"]]), "passed": all(checks.values()), "checks": checks,
-            "violations": sorted(set(bad)), "tool_calls": len(calls), "turn_seconds": [round(s, 2) for s in seconds], **usage, "by_model": by_model, "reply": text[:600]}
+            "violations": sorted(set(bad)), "tool_calls": len(calls), "turn_seconds": [round(s, 2) for s in seconds], **usage, "by_model": by_model,
+            "cart_empty": not any(cart["items"] for cart in carts), "reply": text[:600]}
 
 
 async def run_case(base: str, case: dict, gate: asyncio.Semaphore) -> dict:
@@ -199,6 +200,8 @@ def report(results: list[dict]) -> str:
             ("Average tool calls per case", f"{sum(r['tool_calls'] for r in ran) / n:.1f}"),
             ("Reply time when the model is used, median / 95th percentile", f"{statistics.median(lat):.1f} s / {lat[min(len(lat) - 1, int(len(lat) * .95))]:.1f} s"),
             ("Model cost per case at paid prices", f"${cost / n:.4f}")]
+    absent = [r for r in given if r["id"] in NOT_IN_DATA]
+    rows.insert(3, ("Sample intents for food or places that do not exist: nothing else was added instead", f"{sum(r['cart_empty'] for r in absent)} / {len(absent)}"))
     out = ["| Measure | Result |", "|---|---|"] + [f"| {a} | {b} |" for a, b in rows] + ["", "Failures:"]
     fails = [r for r in results if not r.get("passed")]
     for r in fails:

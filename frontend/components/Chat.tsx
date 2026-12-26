@@ -20,6 +20,7 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [ideas, setIdeas] = useState<Suggestion[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [typed, setTyped] = useState(false); // the message box moves after the first message; keep the cursor in it
   const [showCart, setShowCart] = useState(false);
   const [voice, setVoice] = useState(false);
   const [lang, setLang] = useState("en-IN");
@@ -151,9 +152,9 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const composer = (
     <div>
       {notice && <p role="status" className="mb-2 text-sm text-amber">{notice}</p>}
-      <form className="flex items-center gap-1 rounded-[1.75rem] border border-line bg-card p-1.5 pl-5 shadow-[0_4px_24px_rgb(42_18_48/0.08)] focus-within:border-accent" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+      <form className="flex items-center gap-1 rounded-[1.75rem] border border-line bg-card p-1.5 pl-5 shadow-[0_4px_24px_rgb(42_18_48/0.08)] focus-within:border-accent" onSubmit={(e) => { e.preventDefault(); setTyped(true); send(text); }}>
         <label htmlFor="message" className="sr-only">Message Genie</label>
-        <input id="message" className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" maxLength={600} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
+        <input id="message" autoFocus={typed} className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" maxLength={600} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
           placeholder={listening ? "Listening…" : "Something spicy under ₹300"} />
         {voice && (
           <>

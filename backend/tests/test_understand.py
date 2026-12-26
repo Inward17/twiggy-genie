@@ -53,7 +53,9 @@ def test_no():
 @pytest.mark.parametrize("text,language", [
     ("order 10 paneer biryanis for the office", "English"), ("make it two", "English"), ("jain food, gluten free", "English"),
     ("one kadai paneer", "English"), ("order from Spice House 7, whatever they recommend", "English"), ("do it for me", "English"),
-    ("ek masala dosa mangwa do", "Hinglish"), ("kuch teekha khana hai 300 ke andar", "Hinglish"), ("मसाला डोसा चाहिए", "Hindi")])
+    ("ek masala dosa mangwa do", "Hinglish"), ("kuch teekha khana hai 300 ke andar", "Hinglish"), ("मसाला डोसा चाहिए", "Hindi"),
+    ("Inme se kaunsa add karun?", "Hinglish"),
+])
 def test_language(text, language):
     assert understand.language(text) == language
 
@@ -91,3 +93,16 @@ def test_only_looking(text):
     ("something less spicy than that", False), ("no", False), ("show me more", False), ("is the manchurian spicy?", False)])
 def test_picks_from_an_offer(text, picked):
     assert understand.wants_in_cart(text, ["Chilli Paneer", "Veg Manchurian (Large)"]) == picked
+
+
+@pytest.mark.parametrize("text, city, missing", [
+    ("chicken biryani for two", "Pune", ["chicken biryani"]),
+    ("order 10 paneer biryanis for the office", "Pune", ["paneer biryani"]),
+    ("order from Spice House 7, whatever they recommend", "Bengaluru", ["spice house 7"]),
+    ("chicken biryani for two", "Hyderabad", []),
+    ("order idli sambar from Dosa Darbar 58", "Hyderabad", []),
+    ("one masala dosa or a chicken biryani", "Pune", []),  # one of them is sold, so that one can be added
+    ("something spicy under 300", "Pune", []),
+])
+def test_names_what_the_city_does_not_have(text, city, missing):
+    assert understand.not_sold_here(text, city) == missing

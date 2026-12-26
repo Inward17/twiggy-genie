@@ -3,7 +3,7 @@ allergies, diet, a stated maximum, whether they asked for something to go in the
 
 import re
 
-from .catalog import DISHES
+from .catalog import DISHES, RESTAURANTS
 from .guards import ALLERGEN_ALIASES
 
 # "no paneer" is usually taste, not a dairy allergy, so these words only count next to "allergic".
@@ -75,7 +75,7 @@ def max_total(text: str) -> int | None:
 
 _HINGLISH = set("hai hain kya kuch nahi nahin nhi mat ek aur bina haan haa ji chahiye chahie khana khane khaana mangwa mangao mangwao karo kardo karna "
                 "kar karu doon andar mein se ke ka ki ko yeh ye woh teekha meetha thoda zyada accha acha achha bhai yaar bhook lagi mujhe mera meri "
-                "hum aap tum wala wali dikhao batao dedo lao jaldi sasta".split())
+                "hum aap tum inme inse kaun kaunsa kaunsi karun dijiye wala wali dikhao batao dedo lao jaldi sasta".split())
 
 
 def language(text: str) -> str:
@@ -136,6 +136,22 @@ def wants_in_cart(text: str, offered: tuple[str, ...] | list[str] = ()) -> bool:
         return False
     words = {w for name in offered for w in _stem(name.split(" (")[0]).split()}
     return bool(_PICK.search(t) or words & set(t.split()))
+
+
+_PLACES = {_stem(r.name): r.city for r in RESTAURANTS.values()}
+_PLACE = re.compile(r"\b(?:" + "|".join(sorted({re.escape(re.sub(r" \d+$", "", n)) for n in _PLACES}, key=len, reverse=True)) + r") \d+\b")
+_SOLD: dict[str, set[str]] = {}
+for _d in DISHES.values():
+    _SOLD.setdefault(RESTAURANTS[_d.restaurant_id].city, set()).add(_stem(_d.name.split(" (")[0]))
+
+
+def not_sold_here(text: str, city: str) -> list[str]:
+    """Restaurants and dishes the user named that their city does not have. Dishes count only when none of the named ones is sold."""
+    t = _stem(text.replace("’", "'"))
+    places = [p for p in _PLACE.findall(t) if _PLACES.get(p) != city]
+    dishes = re.findall(rf"\b{_DISH}\b", _PLACE.sub(" ", t))
+    sold = any(d in name for d in dishes for name in _SOLD.get(city, ()))
+    return list(dict.fromkeys(places + ([] if sold else dishes)))
 
 
 _YES = set("yes yep yeah yup ya ok okay sure confirm confirmed haan han haa ha ji theek thik sahi done proceed absolutely definitely".split())
