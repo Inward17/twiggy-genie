@@ -154,6 +154,21 @@ def not_sold_here(text: str, city: str) -> list[str]:
     return list(dict.fromkeys(places + ([] if sold else dishes)))
 
 
+def search_terms(text: str) -> dict:
+    """Search filters read straight from the words, for when no model is available. Empty if there is nothing to search for."""
+    t = _stem(text.replace("’", "'"))
+    out: dict = {}
+    if m := _PLACE.search(t) or re.search(rf"\b{_DISH}\b", t):
+        out["query"] = m[0]
+    elif cuisine := next((c for c in sorted({r.cuisine for r in RESTAURANTS.values()}) if _stem(c) in t), None):
+        out["cuisine"] = cuisine
+    if re.search(r"\b(?:spicy|teekha|tikha|masaledar)\b", t):
+        out["min_spice"] = 3
+    if cap := max_total(text):
+        out["max_price"] = cap
+    return out
+
+
 _YES = set("yes yep yeah yup ya ok okay sure confirm confirmed haan han haa ha ji theek thik sahi done proceed absolutely definitely".split())
 _YES_FILL = set("please go ahead place order the it now that this looks good great perfect do kar karo kardo de do dena hai bilkul "
                 "is fine correct i want to my thanks thank you all for me".split())

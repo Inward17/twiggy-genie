@@ -131,7 +131,7 @@ async def test_model_failures_are_named(user, monkeypatch, raised, code):
         raise raised
         yield
     monkeypatch.setattr(genie, "model_stream", broken)
-    r = await (await user()).http.post("/api/chat", json={"message": "one dosa"})
+    r = await (await user()).http.post("/api/chat", json={"message": "food my grandmother would like"})
     assert json.loads(r.text.split("data: ")[-1])["code"] == code
 
 
@@ -149,6 +149,31 @@ async def test_a_silent_model_falls_back(monkeypatch):
     monkeypatch.setattr(genie, "MODELS", ["slow", "offline", "quick"])
     monkeypatch.setattr(genie, "FIRST_REPLY_SECONDS", 0.1)
     assert [c.model_version async for c in genie.model_stream([], "", [])] == ["quick"]
+
+
+async def test_the_limit_is_reported_even_if_the_fallback_fails_differently(monkeypatch):
+    async def stream(model, **_):
+        raise errors.ClientError(429, {}) if model == "used up" else ConnectionError("offline")
+    llm = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content_stream=stream)))
+    monkeypatch.setattr(genie, "_llm", lambda: llm)
+    monkeypatch.setattr(genie, "MODELS", ["used up", "offline"])
+    with pytest.raises(errors.ClientError):
+        [c async for c in genie.model_stream([], "", [])]
+
+
+@pytest.mark.parametrize("message", ["What do you recommend from Chaat Hub 1?", "show me masala dosa", "chinese under 300", "order something spicy"])
+async def test_without_a_model_genie_still_finds_safe_dishes(user, monkeypatch, message):
+    async def down(*_):
+        raise errors.ClientError(429, {})
+        yield
+    monkeypatch.setattr(genie, "model_stream", down)
+    u = await user(diet="veg", allergens=["peanut"])
+    events = await say(u, message)
+    said = "".join(e["text"] for e in events if e["type"] == "text")
+    assert "1. " in said and "₹" in said and "(R0" not in said and "spice" not in said, said
+    if "Chaat Hub" in message:
+        assert said.count("at Chaat Hub 1,") == 3, said
+    assert events[-1]["without_model"] and (await u.ok("view_cart"))["items"] == []
 
 
 async def test_code_asks_once_when_there_is_nothing_to_go_on(user, script):

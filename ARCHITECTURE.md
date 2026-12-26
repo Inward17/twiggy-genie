@@ -40,6 +40,8 @@ If the dish or restaurant they name does not exist in their city, `understand.no
 
 `understand.wants_in_cart` makes that choice from the user's words. When unsure it offers, because an extra question is a smaller mistake than an unwanted cart.
 
+If neither model answers, for example because the daily limit is used up, code reads the dish, cuisine, restaurant and price from the message and runs the same `search_restaurants` tool. The user still gets real, safe dishes and is told that the AI is unavailable. Evals do not count these replies.
+
 Genie first added its best match for any cuisine or craving. A user who typed "chinese" and found a dish in the cart reported it as a bug, which is why offering exists. The asking rule started as a prompt instruction, but evals showed the model following it only some of the time.
 
 The reply language is also chosen in code and given to the model, for the same reason.

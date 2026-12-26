@@ -45,6 +45,8 @@ async def turn(c: httpx.AsyncClient, state: dict, message: str) -> list[dict]:
     events = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: ")]
     state["conv"] = events[0]["conversation_id"]
     for e in events:
+        if e.get("without_model"):
+            raise Busy("no model answered")  # a plain search reply says nothing about Genie
         if e["type"] == "error":
             raise Busy(e["message"]) if e["code"] == "MODEL_BUSY" else RuntimeError(e["message"])
     return events

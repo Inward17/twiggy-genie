@@ -42,6 +42,9 @@ CART_TOOLS = {"add_to_cart", "update_cart_item"}
 ASK = {"English": "What would you like to eat? You can name a dish, a cuisine or a budget.",
        "Hinglish": "Aap kya khana chahenge? Koi dish, cuisine ya budget bata dijiye.",
        "Hindi": "आप क्या खाना चाहेंगे? कोई डिश, कुज़ीन या बजट बता दीजिए।"}
+NO_MODEL = {"English": ("My AI helper is not available right now, so I searched the menus for you:", "You can add any of these from the restaurant's menu."),
+            "Hinglish": ("Mera AI helper abhi available nahi hai, isliye maine menus mein search kiya:", "Aap inhe restaurant ke menu se add kar sakte hain."),
+            "Hindi": ("मेरा AI हेल्पर अभी उपलब्ध नहीं है, इसलिए मैंने मेन्यू में खोजा:", "आप इन्हें रेस्टोरेंट के मेन्यू से जोड़ सकते हैं।")}
 MARKER = re.compile(r"\A(?:\s*_\w*thought\w*_?\s*)+")  # the lite model sometimes starts a reply with "_not_the_end_thought"
 HEAD = 60
 
@@ -95,6 +98,7 @@ async def model_stream(contents: list, system: str, tools: list) -> AsyncIterato
         system_instruction=system, tools=[types.Tool(function_declarations=tools)],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW))
+    limited = None
     for i, model in enumerate(MODELS):
         started = False
         try:
@@ -110,7 +114,11 @@ async def model_stream(contents: list, system: str, tools: list) -> AsyncIterato
         except Exception as e:  # anything but an API error means the model was silent or unreachable
             code = e.code if isinstance(e, errors.APIError) else 504
             log.warning("model %s failed: %s %s", model, code, type(e).__name__)
+            if code == 429:
+                limited = e
             if started or i + 1 == len(MODELS) or code not in (404, 429, 500, 503, 504):
+                if limited and not started:  # the useful reason, even if the fallback then failed differently
+                    raise limited
                 if isinstance(e, errors.APIError):
                     raise
                 raise TimeoutError("model unreachable") from e
@@ -176,8 +184,8 @@ def _error_event(e: BaseException) -> dict:
     if isinstance(e, (errors.APIError, TimeoutError)):
         log.error("model call failed: %s", e)
         if getattr(e, "code", None) == 429:
-            return {"type": "error", "code": "MODEL_BUSY", "message": "Genie has reached its AI limit for now. Please try again later. You can still review and place what is in your cart."}
-        return {"type": "error", "code": "MODEL_ERROR", "message": "Genie had a problem. Please try again."}
+            return {"type": "error", "code": "MODEL_BUSY", "message": "Genie has reached its AI limit for now. You can still add dishes from the menus and place your order."}
+        return {"type": "error", "code": "MODEL_ERROR", "message": "Genie could not reach its AI model. Please try again, or add dishes from the menus."}
     log.error("chat turn failed", exc_info=e)
     return {"type": "error", "code": "INTERNAL", "message": "Something went wrong. Nothing was ordered in this message unless you see an order card."}
 
@@ -203,7 +211,7 @@ class Turn:
         self.user, self.conv, self.mcp = user, conv, mcp
         self.text, self.tools, self.seen = "", [], {}
         self.usage = {"input_tokens": 0, "output_tokens": 0, "model_calls": 0, "paced_seconds": 0.0, "by_model": {}}
-        self.dirty = self.previewed = False
+        self.dirty = self.previewed = self.offline = False
 
     async def call(self, name: str, args: dict):
         """Run one MCP tool. Yields UI events; the outcome is left in self.result."""
@@ -289,6 +297,37 @@ class Turn:
         return f"{SYSTEM}\n\nCurrent state (from the app):\n{json.dumps(state, ensure_ascii=False)}"
 
     async def think(self) -> AsyncIterator[dict]:
+        try:
+            async for e in self.ask_model():
+                yield e
+        except (errors.APIError, TimeoutError):
+            if self.text.strip():
+                raise
+            self.offline = True
+            async for e in self.without_model():
+                yield e
+            if not self.text.strip():
+                raise
+
+    async def without_model(self) -> AsyncIterator[dict]:
+        """No model answered. Finish what the tools can finish by themselves; saying nothing means there was nothing to do."""
+        if self.dirty:
+            async for e in self.call("preview_order", {}):
+                yield e
+            if self.previewed:
+                yield self.say("Here is your order. Shall I place it?")
+            return
+        message = self.conv["history"][-1]["text"]
+        if not self.seen and (terms := understand.search_terms(message)):
+            async for e in self.call("search_restaurants", terms):
+                yield e
+        picks = {v.split(" at ")[0].split(" (")[0]: re.sub(r" \(R\d+\)|, spice \d+$", "", v) for v in reversed(self.seen.values())}
+        if picks:
+            before, after = NO_MODEL[understand.language(message)]
+            lines = "\n".join(f"{n}. {v}" for n, v in enumerate(list(reversed(picks.values()))[:3], 1))
+            yield self.say(f"{before}\n\n{lines}\n\n{after}")
+
+    async def ask_model(self) -> AsyncIterator[dict]:
         cart = (await commerce.view_cart(self.user.id)).model_dump(mode="json")
         message = self.conv["history"][-1]["text"]
         offered = self.offered()
@@ -392,7 +431,7 @@ async def run(user: User, text: str, conversation_id: str | None = None, confirm
             with anyio.CancelScope(shield=True):
                 await pool().execute("DELETE FROM tokens WHERE hash = $1", auth.sha(token))
         conv["asked"] = "?" in turn.text and not turn.previewed and conv["pending"] is None
-        yield {"type": "done", "asked": conv["asked"], "usage": turn.usage, "tool_calls": len(turn.tools),
+        yield {"type": "done", "asked": conv["asked"], "usage": turn.usage, "tool_calls": len(turn.tools), "without_model": turn.offline,
                "seconds": round(time.monotonic() - started, 2)}
     except Exception as e:
         yield _error_event(e)
