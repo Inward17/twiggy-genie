@@ -28,7 +28,9 @@ from .guards import Refusal
 from .mcp_server import PUBLIC_URL
 
 log = logging.getLogger("genie")
-MODELS = [os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")]
+MODELS = list(dict.fromkeys([os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")]))
+FIRST_REPLY_SECONDS, NEXT_CHUNK_SECONDS = 15, 30
+RPM = float(os.getenv("GEMINI_RPM", "0"))  # spaces out model calls so evals fit a free key; 0 is off
 MAX_STEPS = 8
 HISTORY = 12
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -73,7 +75,7 @@ def _llm() -> genai.Client:
 
 
 async def model_stream(contents: list, system: str, tools: list) -> AsyncIterator[types.GenerateContentResponse]:
-    """One model call. Falls back to the second model if the first is rate limited or down before it says anything."""
+    """One model call. Falls back to the second model if the first is rate limited, down or silent before it says anything."""
     client = _llm()
     config = types.GenerateContentConfig(
         system_instruction=system, tools=[types.Tool(function_declarations=tools)],
@@ -82,14 +84,35 @@ async def model_stream(contents: list, system: str, tools: list) -> AsyncIterato
     for i, model in enumerate(MODELS):
         started = False
         try:
-            async for chunk in await client.aio.models.generate_content_stream(model=model, contents=contents, config=config):
+            with anyio.fail_after(FIRST_REPLY_SECONDS):
+                stream = aiter(await client.aio.models.generate_content_stream(model=model, contents=contents, config=config))
+                chunk = await anext(stream, None)
+            while chunk:
                 started = True
                 yield chunk
+                with anyio.fail_after(NEXT_CHUNK_SECONDS):
+                    chunk = await anext(stream, None)
             return
-        except errors.APIError as e:
-            log.warning("model %s failed: %s", model, e.code)
-            if started or i + 1 == len(MODELS) or e.code not in (404, 429, 500, 503, 504):
+        except (errors.APIError, TimeoutError) as e:
+            code = getattr(e, "code", 504)
+            log.warning("model %s failed: %s", model, code)
+            if started or i + 1 == len(MODELS) or code not in (404, 429, 500, 503, 504):
                 raise
+
+
+_next_call = 0.0
+
+
+async def _pace() -> float:
+    """Wait for this process's next free slot and return the seconds waited."""
+    global _next_call
+    if not RPM:
+        return 0
+    now = time.monotonic()
+    slot = max(now, _next_call)
+    _next_call = slot + 60 / RPM
+    await anyio.sleep(slot - now)
+    return slot - now
 
 
 # --- conversation storage -----------------------------------------------------------------------
@@ -125,9 +148,9 @@ def _error_event(e: BaseException) -> dict:
         e = e.exceptions[0]
     if isinstance(e, Refusal):
         return {"type": "error", "code": e.code, "message": e.message}
-    if isinstance(e, errors.APIError):
-        log.error("model call failed: %s %s", e.code, e.status)
-        if e.code == 429:
+    if isinstance(e, (errors.APIError, TimeoutError)):
+        log.error("model call failed: %s", e)
+        if getattr(e, "code", None) == 429:
             return {"type": "error", "code": "MODEL_BUSY", "message": "Genie is very busy right now. Please try again in a minute."}
         return {"type": "error", "code": "MODEL_ERROR", "message": "Genie had a problem. Please try again."}
     log.error("chat turn failed", exc_info=e)
@@ -154,7 +177,7 @@ class Turn:
     def __init__(self, user: User, conv: dict, mcp: Client):
         self.user, self.conv, self.mcp = user, conv, mcp
         self.text, self.tools, self.seen = "", [], {}
-        self.usage = {"input_tokens": 0, "output_tokens": 0, "model_calls": 0}
+        self.usage = {"input_tokens": 0, "output_tokens": 0, "model_calls": 0, "paced_seconds": 0.0, "by_model": {}}
         self.dirty = self.previewed = False
 
     async def call(self, name: str, args: dict):
@@ -242,9 +265,11 @@ class Turn:
         while contents[0].role != "user":
             contents.pop(0)
         for _ in range(MAX_STEPS):
-            parts, calls, usage = [], [], None
+            parts, calls, usage, model = [], [], None, MODELS[0]
+            self.usage["paced_seconds"] += await _pace()
             async for chunk in model_stream(contents, system, tools):
                 usage = chunk.usage_metadata or usage  # running totals; the last one counts
+                model = chunk.model_version or model
                 for part in (chunk.candidates[0].content.parts or []) if chunk.candidates and chunk.candidates[0].content else []:
                     parts.append(part)  # kept whole: the model needs its own thought signatures back
                     if part.function_call:
@@ -253,8 +278,11 @@ class Turn:
                         yield self.say(part.text)
             self.usage["model_calls"] += 1
             if usage:
-                self.usage["input_tokens"] += usage.prompt_token_count or 0
-                self.usage["output_tokens"] += (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
+                tokens = usage.prompt_token_count or 0, (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
+                self.usage["input_tokens"] += tokens[0]
+                self.usage["output_tokens"] += tokens[1]
+                before = self.usage["by_model"].get(model, (0, 0))
+                self.usage["by_model"][model] = (before[0] + tokens[0], before[1] + tokens[1])
             if not calls:
                 break
             contents.append(types.Content(role="model", parts=parts))

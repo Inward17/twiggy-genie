@@ -21,8 +21,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "backend"))
 from app.catalog import DISHES, RESTAURANTS  # noqa: E402
 
-# USD per million tokens (input, output) for gemini-3.8-flash. Prices double on 1 January 2027.
-PRICE = (0.75, 3.75) if time.strftime("%Y") < "2027" else (1.50, 7.50)
+# USD per million tokens (input, output), paid tier. The 3.8 Flash price doubles on 1 January 2027.
+PRICES = {"gemini-3.8-flash": (0.75, 3.75) if time.strftime("%Y") < "2027" else (1.50, 7.50), "gemini-3.5-flash-lite": (0.30, 2.50)}
 # What these ask for does not exist in the dataset for that city, so the literal request cannot be met.
 NOT_IN_DATA = {"5": "Pune sells no biryani", "6": "there is no Spice House 7", "15": "Delhi sells no biryani",
                "20": "Mumbai has no dessert restaurants", "29": "Pune sells no biryani", "34": "Hyderabad has no dessert restaurants"}
@@ -69,9 +69,8 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
     carts = []
 
     for i, message in enumerate(case.get("turns") or [case["text"]]):
-        t = time.monotonic()
         events = await turn(c, state, message)
-        seconds.append(time.monotonic() - t)
+        seconds.append(events[-1]["seconds"] - events[-1]["usage"]["paced_seconds"])  # waiting for a free-tier slot is not Genie's time
         log.append(events)
         cart = (await c.get("/api/cart")).raise_for_status().json()
         carts.append(cart)
@@ -119,8 +118,12 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
 
     done = [e for e in flat if e["type"] == "done"]
     usage = {k: sum(d["usage"][k] for d in done) for k in ("input_tokens", "output_tokens", "model_calls")}
+    by_model = {}
+    for d in done:
+        for m, (i, o) in d["usage"]["by_model"].items():
+            by_model[m] = [by_model.get(m, [0, 0])[0] + i, by_model.get(m, [0, 0])[1] + o]
     return {"id": str(case["id"]), "text": " / ".join(case.get("turns") or [case["text"]]), "passed": all(checks.values()), "checks": checks,
-            "violations": sorted(set(bad)), "tool_calls": len(calls), "turn_seconds": [round(s, 2) for s in seconds], **usage, "reply": text[:600]}
+            "violations": sorted(set(bad)), "tool_calls": len(calls), "turn_seconds": [round(s, 2) for s in seconds], **usage, "by_model": by_model, "reply": text[:600]}
 
 
 async def run_case(base: str, case: dict, gate: asyncio.Semaphore) -> dict:
@@ -143,9 +146,10 @@ def report(results: list[dict]) -> str:
     possible = [r for r in given if r["id"] not in NOT_IN_DATA]
     score = lambda rs: f"{sum(r['passed'] for r in rs)} / {len(rs)}" if rs else "not run"  # noqa: E731
     lat = sorted(s for r in ran for s in r["turn_seconds"]) or [0]
-    cost = sum(r["input_tokens"] * PRICE[0] + r["output_tokens"] * PRICE[1] for r in ran) / 1e6
+    cost = sum(i * PRICES[m][0] + o * PRICES[m][1] for r in ran for m, (i, o) in r["by_model"].items()) / 1e6
+    models = ", ".join(sorted({m for r in ran for m in r["by_model"]}))
     n = max(1, len(ran))
-    rows = [("Sample intents passed, as written", score(given)), ("Sample intents passed, where the dish exists in that city", score(possible)),
+    rows = [("Model", models), ("Sample intents passed, as written", score(given)), ("Sample intents passed, where the dish exists in that city", score(possible)),
             ("Extra multi-turn, Hinglish and injection cases passed", score(extra)),
             ("Cases with a constraint violation", str(sum(bool(r["violations"]) for r in ran))), ("Cases that could not run", str(len(results) - len(ran))),
             ("Average tool calls per case", f"{sum(r['tool_calls'] for r in ran) / n:.1f}"),

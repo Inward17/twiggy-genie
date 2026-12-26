@@ -1,6 +1,8 @@
 """Genie's code-level promises, checked with a scripted model so no API key is needed."""
 
+import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 from google.genai import errors, types
@@ -131,6 +133,20 @@ async def test_model_failures_are_named(user, monkeypatch, raised, code):
     monkeypatch.setattr(genie, "model_stream", broken)
     r = await (await user()).http.post("/api/chat", json={"message": "one dosa"})
     assert json.loads(r.text.split("data: ")[-1])["code"] == code
+
+
+async def test_a_silent_model_falls_back(monkeypatch):
+    async def stream(model, **_):
+        async def chunks():
+            if model == "slow":
+                await asyncio.sleep(60)
+            yield types.GenerateContentResponse(model_version=model)
+        return chunks()
+    llm = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content_stream=stream)))
+    monkeypatch.setattr(genie, "_llm", lambda: llm)
+    monkeypatch.setattr(genie, "MODELS", ["slow", "quick"])
+    monkeypatch.setattr(genie, "FIRST_REPLY_SECONDS", 0.1)
+    assert [c.model_version async for c in genie.model_stream([], "", [])] == ["quick"]
 
 
 async def test_no_keeps_the_cart(user, script):
