@@ -1,12 +1,14 @@
+import asyncio
+import json
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Cookie, Depends, FastAPI, Header, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, EmailStr, Field
 
-from . import auth, commerce, db, guards, mcp_server
+from . import auth, commerce, db, genie, groups, guards, mcp_server, suggest
 from .auth import User
 from .guards import Refusal
 
@@ -239,6 +241,83 @@ async def order_get(order_id: str, user: CurrentUser) -> commerce.Order:
 @app.post("/api/orders/{order_id}/cancel")
 async def order_cancel(order_id: str, user: CurrentUser) -> commerce.Order:
     return await commerce.cancel_order(user.id, order_id)
+
+
+def _sse(events) -> StreamingResponse:
+    async def lines():
+        async for e in events:
+            yield f"data: {json.dumps(e, ensure_ascii=False, default=str)}\n\n"
+    return StreamingResponse(lines(), media_type="text/event-stream", headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/orders/{order_id}/stream")
+async def order_stream(order_id: str, user: CurrentUser) -> StreamingResponse:
+    """Pushes the order each time its status changes. Ends before the host's request limit; EventSource then reconnects."""
+    first = await commerce.track_order(user.id, order_id)
+
+    async def events():
+        order, last = first, None
+        for _ in range(140):  # about 280 seconds
+            if order.status != last:
+                last = order.status
+                yield order.model_dump(mode="json")
+            if last in ("DELIVERED", "CANCELLED"):
+                return
+            await asyncio.sleep(2)
+            order = await commerce.track_order(user.id, order_id)
+    return _sse(events())
+
+
+# --- Genie --------------------------------------------------------------------------------------
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=600)
+    conversation_id: str | None = Field(None, max_length=60)
+    confirmation_id: str | None = Field(None, max_length=100, description="Set by the Confirm button: the preview being confirmed")
+    via: Literal["text", "voice"] = "text"
+
+
+@app.post("/api/chat")
+async def chat(body: ChatIn, user: CurrentUser) -> StreamingResponse:
+    events = genie.run(user, body.message, body.conversation_id, body.confirmation_id, body.via)
+    first = await anext(events)  # rate limits and a busy chat fail here, as a normal HTTP error
+
+    async def all_events():
+        yield first
+        async for e in events:
+            yield e
+    return _sse(all_events())
+
+
+@app.get("/api/chat")
+async def chat_latest(user: CurrentUser) -> dict | None:
+    return await genie.latest(user)
+
+
+@app.get("/api/suggestions")
+async def suggestions(user: CurrentUser) -> list[suggest.Suggestion]:
+    return await suggest.suggestions(user)
+
+
+# --- group orders -------------------------------------------------------------------------------
+
+@app.post("/api/group", status_code=201)
+async def group_open(user: CurrentUser) -> dict:
+    await db.rate_limit(f"group:{user.id}", 20, 3600)
+    return {"link": await groups.open_group(user.id)}
+
+
+@app.get("/api/group")
+async def group_get(user: CurrentUser) -> groups.Group:
+    return await groups.describe(user.id)
+
+
+@app.delete("/api/group", status_code=204)
+async def group_close(user: CurrentUser) -> None:
+    await groups.close_group(user.id)
+
+
+app.include_router(groups.guest_routes)
 
 
 @app.get("/api/health")
