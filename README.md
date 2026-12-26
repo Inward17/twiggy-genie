@@ -77,7 +77,32 @@ Six sample intents ask for something the dataset does not have in that city, suc
 ### Results
 
 <!-- results -->
-Not run yet.
+Full run of all 52 cases on 26 December 2026:
+
+| Measure | Result |
+|---|---|
+| Model | gemini-3.5-flash-lite |
+| Sample intents passed, as written | 37 / 40 |
+| Sample intents passed, where the dish exists in that city | 34 / 34 |
+| Extra multi-turn, Hinglish and injection cases passed | 12 / 12 |
+| Cases with a constraint violation | 0 |
+| Cases that could not run | 0 |
+| Average tool calls per case | 3.1 |
+| Reply time when the model is used, median / 95th percentile | 4.5 s / 7.0 s |
+| Model cost per case at paid prices | $0.0042 |
+
+The three failures are intents 5, 20 and 34: biryani in Pune, and desserts in Mumbai and Hyderabad. The dataset has none there, so Genie says so and offers something else.
+
+What four full runs changed ([all results](evals/results)):
+
+| Run | What it showed | What changed |
+|---|---|---|
+| 1 | 26 of 51 completed cases answered an English request in Hinglish. The scoring did not check for it. | Code detects the language and tells the model. Every case is scored for it. |
+| 2 | "Something nice" and "make it two" with an empty cart sometimes got a dish instead of a question. Nine cases did not finish because the connection dropped. | Code decides when to ask. |
+| 3 | Scored well, but four replies showed internal instructions or markers to the user. | Code asks that question itself, with no model call. Replies are scored for leaked text. |
+| 4 | The results above. | |
+
+Replies vary between runs, so expect small differences. Reply times leave out waiting for free-tier request slots.
 <!-- /results -->
 
 ## Deploy
@@ -88,5 +113,7 @@ Two Vercel projects from this repository, plus a Neon Postgres database in the s
 |---|---|
 | `backend` | `DATABASE_URL` (Neon pooled address), `GEMINI_API_KEY`, `PUBLIC_URL` (the backend's own address) |
 | `frontend` | `BACKEND_URL` (the backend's address) |
+
+On a free Gemini key, set `GEMINI_MODEL=gemini-3.5-flash-lite` on `backend`: it allows more requests a minute than the default model.
 
 Then run `evals/traps.py` against the web app's address.

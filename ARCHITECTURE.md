@@ -32,7 +32,17 @@ A model can be talked into anything a prompt can say, so a prompt rule such as "
 
 ## Ask or act
 
-Genie acts when the message has a dish, a cuisine or any constraint, and ends at a preview, which costs the user nothing to reject. It asks one short question when there is nothing to search for. It does not ask twice in a row; it picks a sensible default and shows a preview instead. The preview makes acting safe, so questions are kept for when they are needed.
+- **Ask:** if the cart is empty and no word in the message names a dish, cuisine or preference ("something nice", "make it two"), code asks one fixed question without calling the model.
+- **Act:** anything else goes to the model, which searches, fills the cart and ends at a preview.
+- Genie does not ask twice in a row. After one question the model must choose sensibly and show a preview.
+
+A preview costs the user nothing to reject, so acting is safe. The asking rule started as a prompt instruction, but evals showed the model following it only some of the time.
+
+The reply language is also chosen in code and given to the model, for the same reason.
+
+## When the model is slow or down
+
+If the first model is rate limited, unreachable or silent for 15 seconds, Genie switches to the second. If both fail, the user gets a clear message and the cart is kept. The rest of the app does not depend on a model.
 
 ## Untrusted text
 
