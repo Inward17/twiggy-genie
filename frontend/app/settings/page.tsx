@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TopBar } from "@/components/Chrome";
 import { ProfileFields, type ProfileValues, toBody } from "@/components/bits";
 import { api, type Me } from "@/lib/api";
@@ -16,6 +16,9 @@ export default function Settings() {
   const [label, setLabel] = useState("Claude");
   const [fresh, setFresh] = useState("");
   const [origin, setOrigin] = useState("");
+  const [revoking, setRevoking] = useState<Token | null>(null);
+  const [revokeError, setRevokeError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
   const load = () => api<Token[]>("/tokens").then(setTokens);
 
   useEffect(() => {
@@ -36,6 +39,21 @@ export default function Settings() {
     e.preventDefault();
     setFresh((await api<{ token: string }>("/tokens", "POST", { label })).token);
     load();
+  }
+  function askRevoke(t: Token) {
+    setRevoking(t);
+    setRevokeError("");
+    dialog.current?.showModal();
+  }
+  async function revoke() {
+    try {
+      await api(`/tokens/${revoking!.id}`, "DELETE");
+      setFresh("");
+      dialog.current?.close();
+      load();
+    } catch (err) {
+      setRevokeError((err as Error).message);
+    }
   }
   async function logout() {
     await api("/auth/logout", "POST");
@@ -74,10 +92,19 @@ export default function Settings() {
           {tokens.map((t) => (
             <li key={t.id} className="flex items-center justify-between py-2 text-sm">
               {t.label}
-              <button className="min-h-9 px-2 font-semibold text-chilli" onClick={async () => { await api(`/tokens/${t.id}`, "DELETE"); load(); }} aria-label={`Revoke ${t.label}`}>Revoke</button>
+              <button className="min-h-9 px-2 font-semibold text-chilli" onClick={() => askRevoke(t)} aria-label={`Revoke ${t.label}`}>Revoke</button>
             </li>
           ))}
         </ul>
+        <dialog ref={dialog} aria-labelledby="revoke-title" aria-describedby="revoke-text" className="panel m-auto w-[calc(100%-2rem)] max-w-md p-6 text-ink backdrop:bg-black/50">
+          <h3 id="revoke-title" className="text-xl font-bold break-words">Revoke “{revoking?.label}”?</h3>
+          <p id="revoke-text" className="mt-2 text-muted">Any app using this token will stop working straight away. You cannot undo this, but you can create a new token.</p>
+          {revokeError && <p role="alert" className="mt-3 font-semibold text-chilli">{revokeError}</p>}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn-quiet" onClick={() => dialog.current?.close()}>Keep token</button>
+            <button type="button" className="btn-danger" onClick={revoke}>Revoke token</button>
+          </div>
+        </dialog>
       </section>
       <button className="btn-quiet" onClick={logout}>Log out</button>
     </main>

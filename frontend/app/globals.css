@@ -76,9 +76,10 @@ h1, h2, h3 {
   outline-offset: 2px;
 }
 @layer components {
-  .btn-main, .btn-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:opacity-50; }
+  .btn-main, .btn-quiet, .btn-danger { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-semibold transition-colors disabled:opacity-50; }
   .btn-main { @apply bg-brand text-on-brand hover:bg-brand-deep; }
   .btn-quiet { @apply border border-line bg-card hover:bg-sunk; }
+  .btn-danger { @apply bg-chilli text-page hover:opacity-90; }
   .btn-icon { @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-sunk disabled:opacity-50; }
   .field { @apply w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-base; }
   .label { @apply mb-1 block font-semibold; }
