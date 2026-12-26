@@ -13,6 +13,15 @@ export type Order = {
   eta_minutes: number; placed_at: string; can_cancel: boolean; timeline: { status: string; at: string; reached: boolean }[];
 };
 export type ToolStep = { name: string; args: Record<string, unknown>; ok?: boolean; summary?: string };
+export type Dish = {
+  dish_id: string; name: string; price: number; veg_type: string; spice_level: number; allergens: string[]; rating: number;
+  allowed: boolean; blocked_reasons: string[];
+};
+export type Restaurant = {
+  restaurant_id: string; name: string; cuisine: string; rating: number; is_open: boolean; price_band: number; travel_minutes: number;
+  fastest_eta_minutes: number; matching_dishes: { name: string }[];
+};
+export type Menu = { restaurant: Restaurant; can_order: boolean; cannot_order_reason: string | null; dishes: Dish[] };
 export type SavedChat = { conversation_id: string; title: string; updated_at: string };
 export type Suggestion = { label: string; message: string };
 export type Group = { active: boolean; members: { name: string; items: string[] }[] };

@@ -12,7 +12,7 @@ Order food by chatting, or from any assistant that speaks MCP. Diet, allergy, bu
 |---|---|---|
 | **1. Commerce backend** | [`commerce.py`](backend/app/commerce.py), [`guards.py`](backend/app/guards.py), [`catalog.py`](backend/app/catalog.py), routes in [`main.py`](backend/app/main.py) | `/api/...` |
 | **2. MCP server** | [`mcp_server.py`](backend/app/mcp_server.py) | `/mcp` |
-| **3. Genie web agent** | [`genie.py`](backend/app/genie.py) for the agent, [`frontend/`](frontend) for the web app | `/api/chat` and the website |
+| **3. Genie web agent** | [`genie.py`](backend/app/genie.py) for the agent, [`frontend/`](frontend) for the web app: restaurants, menus, cart and chat | `/api/chat` and the website |
 
 They are separate modules that deploy together. Genie connects to `/mcp` over HTTP with a token, as Cursor or Claude would, and every tool it uses goes through that connection.
 

@@ -25,7 +25,7 @@ export function CartPanel({ cart, onCart, busy, onPreview }: { cart: Cart | null
         {cart.eta_minutes && <span className="text-sm text-muted">about {cart.eta_minutes} min</span>}
       </div>
       {cart.items.length === 0 ? (
-        <div className="rounded-2xl bg-sunk px-5 py-8 text-center"><div className="mb-3 flex justify-center opacity-60 grayscale"><DishArt name="Veg Thali" size={72} /></div><p className="text-muted">Nothing here yet. Ask Genie for a dish and it will appear here.</p></div>
+        <div className="rounded-2xl bg-sunk px-5 py-8 text-center"><div className="mb-3 flex justify-center opacity-60 grayscale"><DishArt name="Veg Thali" size={72} /></div><p className="text-muted">Nothing here yet. Add dishes from a menu, or ask Genie.</p></div>
       ) : (
         <>
           <p className="font-semibold">{cart.restaurant_name}</p>

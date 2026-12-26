@@ -26,7 +26,7 @@ export default function History() {
       <main className="mx-auto max-w-2xl space-y-10 px-4 pt-4 pb-12">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold tracking-tight">History</h1>
-          <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to chat</Link>
+          <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to home</Link>
         </div>
         <section aria-labelledby="orders" className="space-y-3">
           <h2 id="orders" className="text-lg font-semibold">Orders</h2>

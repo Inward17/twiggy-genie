@@ -67,7 +67,7 @@ export default function Settings() {
     <main className="mx-auto max-w-2xl space-y-6 px-4 pt-4 pb-12">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to chat</Link>
+        <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to home</Link>
       </div>
       <form onSubmit={save} className="panel space-y-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Your food profile</h2>
