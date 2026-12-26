@@ -154,8 +154,17 @@ async def _save(conv: dict) -> None:
                          "WHERE id = $1", conv["id"], conv["history"][-40:], conv["pending"], conv["asked"])
 
 
-async def latest(user: User) -> dict | None:
-    row = await pool().fetchrow("SELECT id, history FROM conversations WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1", user.id)
+async def saved_chats(user: User) -> list[dict]:
+    """Past chats, newest first, each titled with the user's first message."""
+    rows = await pool().fetch(
+        "SELECT * FROM (SELECT id AS conversation_id, updated_at, jsonb_path_query_first(history, '$[*] ? (@.role == \"user\").text') #>> '{}' AS title "
+        "FROM conversations WHERE user_id = $1) c WHERE title IS NOT NULL ORDER BY updated_at DESC LIMIT 50", user.id)
+    return [dict(r) for r in rows]
+
+
+async def saved_chat(user: User, conversation_id: str | None = None) -> dict | None:
+    row = await pool().fetchrow("SELECT id, history FROM conversations WHERE user_id = $1 AND ($2::text IS NULL OR id = $2) "
+                                "ORDER BY updated_at DESC LIMIT 1", user.id, conversation_id)
     return row and {"conversation_id": row["id"], "messages": [{k: m[k] for k in ("role", "text", "tools") if k in m} for m in row["history"]]}
 
 

@@ -6,7 +6,7 @@ import { api, ApiError, type Cart, chat, type Me, type Order, type Preview, rupe
 import { canListen, listen, speak } from "@/lib/voice";
 import { OrderCard, PreviewCard, Trace } from "./Cards";
 import { CartPanel } from "./CartPanel";
-import { Brand, Mic, Plus, Send, Sliders, Stop, ThemeToggle } from "./Chrome";
+import { Brand, Clock, Mic, Plus, Send, Sliders, Stop, ThemeToggle } from "./Chrome";
 import { DishArt } from "./DishArt";
 
 type Msg = { id: number; role: "user" | "assistant"; text: string; tools?: ToolStep[]; preview?: Preview; again?: boolean; order?: Order; error?: string };
@@ -65,7 +65,7 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
     api<Cart>("/cart").then(setCart).catch(() => {});
     api<Suggestion[]>("/suggestions").then(setIdeas).catch(() => {});
     (async () => {
-      const last = await api<{ conversation_id: string; messages: Omit<Msg, "id">[] } | null>("/chat").catch(() => null);
+      const last = await api<{ conversation_id: string; messages: Omit<Msg, "id">[] } | null>(`/chat${location.search}`).catch(() => null);
       const active = (await api<Order[]>("/orders").catch(() => [])).find((o) => !finished(o.status));
       if (gone) return;
       if (last) {
@@ -139,6 +139,7 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   function newChat() {
     conversation.current = null;
+    history.replaceState(null, "", "/");
     setMsgs([]);
   }
 
@@ -178,8 +179,9 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <nav className="ml-auto flex items-center font-semibold sm:gap-2">
           <button className="min-h-11 rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk lg:hidden" aria-expanded={showCart} onClick={() => setShowCart(!showCart)}>{showCart ? "Chat" : `Cart (${count})`}</button>
           <button className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk disabled:opacity-50" disabled={busy || fresh} onClick={newChat} aria-label="New chat"><span className="sm:hidden"><Plus /></span><span className="max-sm:hidden">New chat</span></button>
+          <Link className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk" href="/history" aria-label="History"><span className="sm:hidden"><Clock /></span><span className="max-sm:hidden">History</span></Link>
           <Link className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk" href="/settings" aria-label="Settings"><span className="sm:hidden"><Sliders /></span><span className="max-sm:hidden">Settings</span></Link>
-          <ThemeToggle />
+          <span className="max-sm:hidden"><ThemeToggle /></span>
         </nav>
       </header>
       <div className="flex min-h-0 flex-1">

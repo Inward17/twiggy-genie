@@ -234,7 +234,7 @@ async def order_place(body: PlaceIn, user: CurrentUser) -> commerce.Order:
 
 @app.get("/api/orders")
 async def orders(user: CurrentUser) -> list[commerce.Order]:
-    return await commerce.past_orders(user.id, limit=20)
+    return await commerce.past_orders(user.id, limit=20, cancelled=True)
 
 
 @app.get("/api/orders/{order_id}")
@@ -294,8 +294,14 @@ async def chat(body: ChatIn, user: CurrentUser) -> StreamingResponse:
 
 
 @app.get("/api/chat")
-async def chat_latest(user: CurrentUser) -> dict | None:
-    return await genie.latest(user)
+async def chat_get(user: CurrentUser, id: str | None = None) -> dict | None:
+    """One past chat, or the latest one."""
+    return await genie.saved_chat(user, id)
+
+
+@app.get("/api/chats")
+async def chats(user: CurrentUser) -> list[dict]:
+    return await genie.saved_chats(user)
 
 
 @app.get("/api/suggestions")

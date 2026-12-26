@@ -313,9 +313,9 @@ async def cancel_order(user_id: int, order_id: str | None = None) -> Order:
     return _order(row)
 
 
-async def past_orders(user_id: int, restaurant: str | None = None, limit: int = 5) -> list[Order]:
-    rows = await pool().fetch("SELECT *, now() AS now FROM orders WHERE user_id = $1 AND cancelled_at IS NULL "
-                              "ORDER BY placed_at DESC LIMIT 50", user_id)
+async def past_orders(user_id: int, restaurant: str | None = None, limit: int = 5, cancelled: bool = False) -> list[Order]:
+    rows = await pool().fetch("SELECT *, now() AS now FROM orders WHERE user_id = $1 AND ($2 OR cancelled_at IS NULL) "
+                              "ORDER BY placed_at DESC LIMIT 50", user_id, cancelled)
     orders = [_order(r) for r in rows]
     if restaurant:
         orders = [o for o in orders if restaurant.lower() in o.restaurant_name.lower() or restaurant.upper() == o.restaurant_id]

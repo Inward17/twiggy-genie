@@ -218,6 +218,27 @@ async def test_conversations_are_private_and_single_file(user, script):
     assert r.status_code == 409 and r.json()["error"] == "BUSY"
 
 
+async def test_history_lists_only_your_own_chats_and_orders(user, script):
+    steps, _ = script
+    a, b = await user(), await user()
+    steps += [[text("Here are some dishes.")], [text("Sure.")]]
+    await say(a, "show me south indian")
+    first, a.conv = a.conv, None
+    await say(a, "show me chinese")
+    assert [c["title"] for c in (await a.http.get("/api/chats")).json()] == ["show me chinese", "show me south indian"]
+    old = (await a.http.get("/api/chat", params={"id": first})).json()
+    assert old["conversation_id"] == first and [m["role"] for m in old["messages"]] == ["user", "assistant"]
+    assert (await b.http.get("/api/chats")).json() == []
+    assert (await b.http.get("/api/chat", params={"id": first})).json() is None
+
+    await a.ok("add_to_cart", dish_id=MENUS["R007"][0].id)
+    order = await a.ok("place_order", confirmation_id=(await a.ok("preview_order"))["confirmation_id"])
+    await a.ok("cancel_order", order_id=order["order_id"])
+    assert [o["status"] for o in (await a.http.get("/api/orders")).json()] == ["CANCELLED"]
+    assert (await a.ok("get_past_orders"))["orders"] == []  # "my usual" still ignores cancelled orders
+    assert (await b.http.get("/api/orders")).json() == []
+
+
 # --- group orders, tracking, suggestions ---------------------------------------------------------
 
 async def test_group_order(user):
