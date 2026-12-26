@@ -64,7 +64,8 @@ Safety
   asking whether to place it, and do not repeat the card. Never say an order has been placed.
 
 Style
-- Reply in the user's language. If they write Hinglish, reply in Hinglish. At most three short sentences, no markdown tables.
+- Write the whole reply in the language given as reply_language, whatever language earlier messages used. At most three short
+  sentences, no markdown tables.
 - Use dish and restaurant names, never ids."""
 
 
@@ -78,7 +79,7 @@ async def model_stream(contents: list, system: str, tools: list) -> AsyncIterato
     """One model call. Falls back to the second model if the first is rate limited, down or silent before it says anything."""
     client = _llm()
     config = types.GenerateContentConfig(
-        system_instruction=system, tools=[types.Tool(function_declarations=tools)],
+        system_instruction=system, tools=[types.Tool(function_declarations=tools)] if tools else None,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW))
     for i, model in enumerate(MODELS):
@@ -93,11 +94,13 @@ async def model_stream(contents: list, system: str, tools: list) -> AsyncIterato
                 with anyio.fail_after(NEXT_CHUNK_SECONDS):
                     chunk = await anext(stream, None)
             return
-        except (errors.APIError, TimeoutError) as e:
-            code = getattr(e, "code", 504)
-            log.warning("model %s failed: %s", model, code)
+        except Exception as e:  # anything but an API error means the model was silent or unreachable
+            code = e.code if isinstance(e, errors.APIError) else 504
+            log.warning("model %s failed: %s %s", model, code, type(e).__name__)
             if started or i + 1 == len(MODELS) or code not in (404, 429, 500, 503, 504):
-                raise
+                if isinstance(e, errors.APIError):
+                    raise
+                raise TimeoutError("model unreachable") from e
 
 
 _next_call = 0.0
@@ -250,6 +253,7 @@ class Turn:
             "cart": {"restaurant": cart["restaurant_name"], "total": cart["total"], "rules_stated_in_chat": cart["extra_rules"],
                      "items": [{k: i[k] for k in ("dish_id", "name", "quantity", "unit_price", "spice_level")} for i in cart["items"]]},
             "dishes_shown_recently": recent,
+            "reply_language": understand.language(self.conv["history"][-1]["text"]),
             "your_last_message_was_a_question": self.conv["asked"],
         }
         return f"{SYSTEM}\n\nCurrent state (from the app):\n{json.dumps(state, ensure_ascii=False)}"
@@ -259,6 +263,10 @@ class Turn:
         system = self.system(cart)
         tools = [types.FunctionDeclaration(name=t.name, description=t.description, parameters_json_schema=t.input_schema)
                  for t in (await self.mcp.list_tools()).tools if t.name != "place_order"]
+        # Ask or act: with an empty cart and nothing to search for, the model gets no tools, so it can only ask.
+        if understand.is_vague(self.conv["history"][-1]["text"]) and not cart["items"] and not self.conv["asked"]:
+            tools = []
+            system += "\nThe user has given nothing to go on. Ask one short question about what they would like. You have no tools in this turn."
         allowed = {t.name for t in tools}
         contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                     for m in self.conv["history"][-HISTORY:]]

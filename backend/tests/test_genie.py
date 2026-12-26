@@ -140,13 +140,28 @@ async def test_a_silent_model_falls_back(monkeypatch):
         async def chunks():
             if model == "slow":
                 await asyncio.sleep(60)
+            if model == "offline":
+                raise ConnectionError("getaddrinfo failed")
             yield types.GenerateContentResponse(model_version=model)
         return chunks()
     llm = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content_stream=stream)))
     monkeypatch.setattr(genie, "_llm", lambda: llm)
-    monkeypatch.setattr(genie, "MODELS", ["slow", "quick"])
+    monkeypatch.setattr(genie, "MODELS", ["slow", "offline", "quick"])
     monkeypatch.setattr(genie, "FIRST_REPLY_SECONDS", 0.1)
     assert [c.model_version async for c in genie.model_stream([], "", [])] == ["quick"]
+
+
+async def test_nothing_to_go_on_means_no_tools_once(user, script):
+    steps, shown = script
+    steps += [[text("What do you feel like?")], [text("Any cuisine?")], [text("ok")]]
+    u = await user()
+    await say(u, "something nice")
+    assert not shown[0]["tools"]
+    await say(u, "anything")                 # already asked once: now it may act
+    assert shown[1]["tools"]
+    await u.ok("add_to_cart", dish_id="D0001")
+    await say(u, "make it two")              # there is a cart to edit
+    assert shown[2]["tools"]
 
 
 async def test_no_keeps_the_cart(user, script):

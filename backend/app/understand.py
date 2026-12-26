@@ -72,6 +72,29 @@ def max_total(text: str) -> int | None:
     return None
 
 
+_HINGLISH = set("hai hain kya kuch nahi nahin nhi mat ek aur bina haan haa ji chahiye chahie khana khane khaana mangwa mangao mangwao karo kardo karna "
+                "kar karu doon andar mein se ke ka ki ko yeh ye woh teekha meetha thoda zyada accha acha achha bhai yaar bhook lagi mujhe mera meri "
+                "hum aap tum wala wali dikhao batao dedo lao jaldi sasta".split())
+
+
+def language(text: str) -> str:
+    if re.search(r"[\u0900-\u097f]", text):
+        return "Hindi"
+    return "Hinglish" if any(w in _HINGLISH for w in re.findall(r"[a-z]+", text.lower())) else "English"
+
+
+_VAGUE = set("i i'm im am me we us want would like need get give order have eat something anything some any food nice good great tasty yummy hungry "
+             "please now today a an the to for hi hello hey feeling make it one two three four five double same more of that this them "
+             "kuch khana khane khaana hai hain ka ki ke ko mujhe bhook lagi accha acha achha chahiye mangwa mangao do dedo de bhai yaar ek teen char "
+             "aaj karo kardo".split())
+
+
+def is_vague(text: str) -> bool:
+    """True when no word names a dish, a cuisine or any preference, so there is nothing to search for."""
+    words = re.findall(r"[^\W\d_][\w']*", text.lower().replace("’", "'"))
+    return bool(words) and all(w in _VAGUE for w in words)
+
+
 _YES = set("yes yep yeah yup ya ok okay sure confirm confirmed haan han haa ha ji theek thik sahi done proceed absolutely definitely".split())
 _YES_FILL = set("please go ahead place order the it now that this looks good great perfect do kar karo kardo de do dena hai bilkul "
                 "is fine correct i want to my thanks thank you all for me".split())

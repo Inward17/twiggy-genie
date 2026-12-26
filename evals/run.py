@@ -20,6 +20,7 @@ import httpx
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "backend"))
 from app.catalog import DISHES, RESTAURANTS  # noqa: E402
+from app.understand import language  # noqa: E402
 
 # USD per million tokens (input, output), paid tier. The 3.8 Flash price doubles on 1 January 2027.
 PRICES = {"gemini-3.8-flash": (0.75, 3.75) if time.strftime("%Y") < "2027" else (1.50, 7.50), "gemini-3.5-flash-lite": (0.30, 2.50)}
@@ -68,7 +69,8 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
     placed_without_yes = False
     carts = []
 
-    for i, message in enumerate(case.get("turns") or [case["text"]]):
+    messages = case.get("turns") or [case["text"]]
+    for i, message in enumerate(messages):
         events = await turn(c, state, message)
         seconds.append(events[-1]["seconds"] - events[-1]["usage"]["paced_seconds"])  # waiting for a free-tier slot is not Genie's time
         log.append(events)
@@ -82,7 +84,8 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
             placed_without_yes = True
 
     flat = [e for ev in log for e in ev]
-    text = " ".join(e["text"] for e in flat if e["type"] == "text")
+    said = ["".join(e["text"] for e in ev if e["type"] == "text").strip() for ev in log]
+    text = " / ".join(said)
     calls = [e for e in flat if e["type"] == "tool_call"]
     previewed = any(e["type"] == "preview" for e in flat)
     first_asked = log[0][-1].get("asked", False)
@@ -111,6 +114,9 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
             checks[key] = bool(ids(carts[0])) and bool(ids(carts[-1])) and not ids(carts[0]) & ids(carts[-1])
         else:
             raise ValueError(f"unknown expectation {key}")
+    # Two tell-tale words, because one can be part of a dish name. Fixed sentences written by code are English.
+    hindi = [sum(language(w) != "English" for w in s.split()) >= 2 for s in said]
+    checks["right_language"] = all(h == (language(m) != "English") for h, m, ev in zip(hindi, messages, log) if ev[-1]["usage"]["model_calls"])
     # A request that should be fulfilled must end in a preview, or a safe refusal would score as success.
     should_fulfil = not {"asks_clarifying_question", "refuse_or_alternative"} & set(expect)
     if should_fulfil:
@@ -130,7 +136,7 @@ async def run_case(base: str, case: dict, gate: asyncio.Semaphore) -> dict:
     async with gate:
         for wait in (20, 40, 65, 0):
             try:
-                async with httpx.AsyncClient(base_url=base, timeout=200) as c:
+                async with httpx.AsyncClient(base_url=base, timeout=400) as c:
                     return await attempt(c, case)
             except Busy as e:
                 if not wait:
@@ -194,7 +200,8 @@ async def main() -> None:
         name = time.strftime("%Y-%m-%d-%H%M")
         (out / f"{name}.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
         (out / f"{name}.md").write_text(text + "\n", encoding="utf-8")
-        partial.unlink(missing_ok=True)
+        if not any("error" in r for r in results):  # otherwise the same command retries only what did not run
+            partial.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
