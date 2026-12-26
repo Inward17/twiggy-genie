@@ -3,11 +3,12 @@
 import json
 
 import pytest
-from google.genai import types
+from google.genai import errors, types
 
 from app import genie
 from app.catalog import MENUS
 from app.db import pool
+from app.guards import Refusal
 
 
 def text(t):
@@ -119,6 +120,17 @@ async def test_review_button_needs_no_model(user):
     preview = next(e["preview"] for e in events if e["type"] == "preview")
     events = await say(u, "Yes", confirmation_id=preview["confirmation_id"])
     assert "order" in kinds(events) and await orders(u) == 1
+
+
+@pytest.mark.parametrize("raised,code", [(errors.ClientError(429, {}), "MODEL_BUSY"), (errors.ClientError(400, {}), "MODEL_ERROR"),
+                                         (Refusal("GENIE_UNAVAILABLE", "x"), "GENIE_UNAVAILABLE"), (ValueError("x"), "INTERNAL")])
+async def test_model_failures_are_named(user, monkeypatch, raised, code):
+    async def broken(*_):
+        raise raised
+        yield
+    monkeypatch.setattr(genie, "model_stream", broken)
+    r = await (await user()).http.post("/api/chat", json={"message": "one dosa"})
+    assert json.loads(r.text.split("data: ")[-1])["code"] == code
 
 
 async def test_no_keeps_the_cart(user, script):

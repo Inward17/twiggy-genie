@@ -120,6 +120,20 @@ async def latest(user: User) -> dict | None:
     return row and {"conversation_id": row["id"], "messages": [{k: m[k] for k in ("role", "text", "tools") if k in m} for m in row["history"]]}
 
 
+def _error_event(e: BaseException) -> dict:
+    while isinstance(e, BaseExceptionGroup) and len(e.exceptions) == 1:  # the MCP client wraps whatever is raised inside it
+        e = e.exceptions[0]
+    if isinstance(e, Refusal):
+        return {"type": "error", "code": e.code, "message": e.message}
+    if isinstance(e, errors.APIError):
+        log.error("model call failed: %s %s", e.code, e.status)
+        if e.code == 429:
+            return {"type": "error", "code": "MODEL_BUSY", "message": "Genie is very busy right now. Please try again in a minute."}
+        return {"type": "error", "code": "MODEL_ERROR", "message": "Genie had a problem. Please try again."}
+    log.error("chat turn failed", exc_info=e)
+    return {"type": "error", "code": "INTERNAL", "message": "Something went wrong. Nothing was ordered in this message unless you see an order card."}
+
+
 # --- one turn -----------------------------------------------------------------------------------
 
 def _summary(name: str, out: dict) -> str:
@@ -302,15 +316,8 @@ async def run(user: User, text: str, conversation_id: str | None = None, confirm
         conv["asked"] = "?" in turn.text and not turn.previewed and conv["pending"] is None
         yield {"type": "done", "asked": conv["asked"], "usage": turn.usage, "tool_calls": len(turn.tools),
                "seconds": round(time.monotonic() - started, 2)}
-    except errors.APIError as e:
-        busy = e.code == 429
-        yield {"type": "error", "code": "MODEL_BUSY" if busy else "MODEL_ERROR",
-               "message": "Genie is very busy right now. Please try again in a minute." if busy else "Genie had a problem. Please try again."}
-    except Refusal as e:
-        yield {"type": "error", "code": e.code, "message": e.message}
-    except Exception:
-        log.exception("chat turn failed")
-        yield {"type": "error", "code": "INTERNAL", "message": "Something went wrong. Nothing was ordered in this message unless you see an order card."}
+    except Exception as e:
+        yield _error_event(e)
     finally:
         if turn and turn.text.strip():
             entry = {"role": "assistant", "text": re.sub(r"\n{3,}", "\n\n", turn.text).strip(), "tools": turn.tools}
