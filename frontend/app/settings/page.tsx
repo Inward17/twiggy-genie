@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { TopBar } from "@/components/Chrome";
 import { ProfileFields, type ProfileValues, toBody } from "@/components/bits";
 import { api, type Me } from "@/lib/api";
 
@@ -43,17 +44,19 @@ export default function Settings() {
 
   if (!profile) return <p className="p-8 text-center text-muted">Loading…</p>;
   return (
-    <main className="mx-auto max-w-2xl space-y-8 px-4 py-8">
+    <>
+    <TopBar />
+    <main className="mx-auto max-w-2xl space-y-6 px-4 pt-4 pb-12">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <Link href="/" className="py-2 text-sm font-semibold text-leaf underline underline-offset-4">Back to chat</Link>
+        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+        <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to chat</Link>
       </div>
-      <form onSubmit={save} className="space-y-4 rounded-xl border border-line bg-card p-5">
+      <form onSubmit={save} className="panel space-y-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Your food profile</h2>
         <ProfileFields value={profile} onChange={(p) => { setProfile(p); setStatus(""); }} />
         <div className="flex items-center gap-3"><button className="btn-main">Save</button><span role="status" className="text-sm text-muted">{status}</span></div>
       </form>
-      <section className="space-y-4 rounded-xl border border-line bg-card p-5">
+      <section className="panel space-y-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Use Twiggy in another assistant</h2>
         <p className="text-sm text-muted">Create a token and add this server to Claude, Cursor or any MCP app: <code className="break-all text-ink">{origin}/mcp</code></p>
         <form onSubmit={create} className="flex flex-wrap items-end gap-2">
@@ -61,7 +64,7 @@ export default function Settings() {
           <button className="btn-main min-h-11">Create token</button>
         </form>
         {fresh && (
-          <div role="status" className="space-y-2 rounded-lg bg-amber-soft p-3 text-sm">
+          <div role="status" className="note space-y-2">
             <p className="font-semibold text-amber">Copy this now. It will not be shown again.</p>
             <code className="block break-all">{fresh}</code>
             <button className="btn-quiet" onClick={() => navigator.clipboard.writeText(fresh)}>Copy token</button>
@@ -78,5 +81,6 @@ export default function Settings() {
       </section>
       <button className="btn-quiet" onClick={logout}>Log out</button>
     </main>
+    </>
   );
 }

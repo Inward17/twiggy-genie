@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Cart, type Group, rupees } from "@/lib/api";
 import { VegMark } from "./bits";
+import { DishArt } from "./DishArt";
 
 export function CartPanel({ cart, onCart, busy, onPreview }: { cart: Cart | null; onCart: (c: Cart) => void; busy: boolean; onPreview: () => void }) {
   const [error, setError] = useState("");
@@ -20,41 +21,41 @@ export function CartPanel({ cart, onCart, busy, onPreview }: { cart: Cart | null
   return (
     <div className="space-y-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold">Your cart</h2>
+        <h2 className="text-2xl font-bold">Your cart</h2>
         {cart.eta_minutes && <span className="text-sm text-muted">about {cart.eta_minutes} min</span>}
       </div>
       {cart.items.length === 0 ? (
-        <p className="text-sm text-muted">Nothing here yet. Ask Genie for a dish and it will appear here.</p>
+        <div className="rounded-2xl bg-sunk px-5 py-8 text-center"><div className="mb-3 flex justify-center opacity-60 grayscale"><DishArt name="Veg Thali" size={72} /></div><p className="text-muted">Nothing here yet. Ask Genie for a dish and it will appear here.</p></div>
       ) : (
         <>
-          <p className="text-sm font-medium">{cart.restaurant_name}</p>
+          <p className="font-semibold">{cart.restaurant_name}</p>
           <ul className="space-y-3">
             {cart.items.map((i) => (
-              <li key={`${i.dish_id}-${i.added_by_guest}`} className="flex items-start gap-2 text-sm">
-                <VegMark type={i.veg_type} />
+              <li key={`${i.dish_id}-${i.added_by_guest}`} className="flex items-center gap-3">
+                <DishArt name={i.name} />
                 <div className="min-w-0 flex-1">
-                  <p>{i.name}</p>
-                  <p className="text-xs text-muted">{rupees(i.unit_price)} each{i.added_by_guest ? `, added by guest ${i.added_by_guest}` : ""}</p>
+                  <p className="flex items-baseline gap-1.5 leading-snug"><VegMark type={i.veg_type} />{i.name}</p>
+                  <p className="text-sm text-muted">{rupees(i.unit_price)} each{i.added_by_guest ? `, added by guest ${i.added_by_guest}` : ""}</p>
                 </div>
                 {i.added_by_guest ? (
                   <button className="min-h-8 rounded px-2 text-xs font-semibold text-chilli" disabled={busy} onClick={() => setQuantity(i.dish_id, 0, i.added_by_guest!)} aria-label={`Remove ${i.name}`}>Remove</button>
                 ) : (
-                  <div className="flex items-center rounded-lg border border-line">
-                    <button className="size-8" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity - 1)} aria-label={`One less ${i.name}`}>−</button>
+                  <div className="flex items-center rounded-xl border border-line">
+                    <button className="size-9" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity - 1)} aria-label={`One less ${i.name}`}>−</button>
                     <span className="min-w-5 text-center tabular-nums">{i.quantity}</span>
-                    <button className="size-8" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}>+</button>
+                    <button className="size-9" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}>+</button>
                   </div>
                 )}
-                <span className="w-16 pt-1 text-right tabular-nums">{rupees(i.line_total)}</span>
+                <span className="w-14 text-right tabular-nums">{rupees(i.line_total)}</span>
               </li>
             ))}
           </ul>
-          <div className="flex justify-between border-t border-line pt-3 font-semibold"><span>Total</span><span className="tabular-nums">{rupees(cart.total)}</span></div>
+          <div className="flex justify-between border-t border-dashed border-line pt-3 text-lg font-bold"><span>Total</span><span className="tabular-nums">{rupees(cart.total)}</span></div>
           <p className="text-xs text-muted">No extra fees or taxes.</p>
         </>
       )}
       {cart.extra_rules.length > 0 && <p className="text-xs text-muted">Also following: {cart.extra_rules.join(", ").replaceAll("_", " ")}</p>}
-      {cart.warnings.map((w) => <p key={w} className="rounded-lg bg-amber-soft px-3 py-2 text-sm text-amber">{w}</p>)}
+      {cart.warnings.map((w) => <p key={w} className="note">{w}</p>)}
       {error && <p role="alert" className="text-sm font-medium text-chilli">{error}</p>}
       {cart.items.length > 0 && <button className="btn-main w-full" disabled={busy} onClick={onPreview}>Review order</button>}
       <GroupBox />

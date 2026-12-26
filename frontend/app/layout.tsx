@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
-import { Figtree } from "next/font/google";
+import { Baloo_2, Mukta } from "next/font/google";
 import "./globals.css";
 
-const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
+// Both cover Devanagari, because Genie also answers in Hindi.
+const baloo = Baloo_2({ variable: "--font-baloo", subsets: ["latin", "devanagari"] });
+const mukta = Mukta({ variable: "--font-mukta", subsets: ["latin", "devanagari"], weight: ["400", "600", "700"] });
 
 export const metadata: Metadata = {
   title: "Twiggy Genie",
   description: "Order food by chatting. Your diet and allergies are always respected.",
 };
 
+// Runs before the first paint so the page never flashes in the wrong theme.
+const theme = `try{var t=localStorage.getItem("theme")}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={`${figtree.variable} h-full antialiased`}>
+    <html lang="en-IN" className={`${baloo.variable} ${mukta.variable} h-full antialiased`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: theme }} /></head>
       <body className="min-h-full font-sans">{children}</body>
     </html>
   );

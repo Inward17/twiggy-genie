@@ -6,6 +6,8 @@ import { api, ApiError, type Cart, chat, type Me, type Order, type Preview, rupe
 import { canListen, listen, speak } from "@/lib/voice";
 import { OrderCard, PreviewCard, Trace } from "./Cards";
 import { CartPanel } from "./CartPanel";
+import { Brand, Mic, Plus, Send, Sliders, Stop, ThemeToggle } from "./Chrome";
+import { DishArt } from "./DishArt";
 
 type Msg = { id: number; role: "user" | "assistant"; text: string; tools?: ToolStep[]; preview?: Preview; again?: boolean; order?: Order; error?: string };
 
@@ -141,75 +143,84 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   const lastPreview = msgs.findLast((m) => m.preview || m.order)?.preview;
   const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
+  const fresh = msgs.length === 0;
   const panel = <CartPanel cart={cart} onCart={setCart} busy={busy} onPreview={reviewCart} />;
+  const hour = new Date().getHours();
+  const meal = hour < 4 ? "tonight" : hour < 11 ? "this morning" : hour < 16 ? "for lunch" : hour < 19 ? "this evening" : "for dinner";
+
+  const composer = (
+    <div>
+      {notice && <p role="status" className="mb-2 text-sm text-amber">{notice}</p>}
+      <form className="flex items-center gap-1 rounded-[1.75rem] border border-line bg-card p-1.5 pl-5 shadow-[0_4px_24px_rgb(42_18_48/0.08)] focus-within:border-accent" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+        <label htmlFor="message" className="sr-only">Message Genie</label>
+        <input id="message" className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" maxLength={600} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
+          placeholder={listening ? "Listening…" : "Something spicy under ₹300"} />
+        {voice && (
+          <>
+            <label htmlFor="lang" className="sr-only">Voice language</label>
+            <select id="lang" className="hidden h-11 rounded-full bg-transparent px-2 text-sm text-muted sm:block" value={lang} onChange={(e) => setLang(e.target.value)}>
+              {LANGS.map(([v, l]) => <option key={v} value={v} className="bg-card text-ink">{l}</option>)}
+            </select>
+            <button type="button" className={`btn-icon ${listening ? "bg-accent-soft text-accent" : ""}`} disabled={busy} onClick={toggleMic} aria-label={listening ? "Stop listening" : "Speak your order"} title={listening ? "Stop" : "Speak"}>{listening ? <Stop /> : <Mic />}</button>
+          </>
+        )}
+        <button className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand transition-colors hover:bg-brand-deep disabled:bg-sunk disabled:text-muted" disabled={busy || !text.trim()} aria-label="Send" title="Send"><Send /></button>
+      </form>
+    </div>
+  );
 
   return (
-    <div className="mx-auto flex h-dvh max-w-6xl flex-col">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3">
-        <h1 className="text-xl font-bold tracking-tight text-leaf">Twiggy Genie</h1>
-        <p className="hidden text-sm text-muted sm:block">{me.city}, {me.diet}{me.allergens.length > 0 && `, no ${me.allergens.join(", ").replaceAll("_", " ")}`}</p>
-        <nav className="ml-auto flex items-center gap-4 text-sm font-semibold">
-          <button className="min-h-10 lg:hidden" aria-expanded={showCart} onClick={() => setShowCart(!showCart)}>{showCart ? "Back to chat" : `Cart (${count})`}</button>
-          <button className="min-h-10 disabled:opacity-50" disabled={busy} onClick={newChat}>New chat</button>
-          <Link className="py-2" href="/settings">Settings</Link>
+    <div className="flex h-dvh flex-col">
+      <header className="flex items-center gap-3 border-b border-line px-4 py-2.5 sm:px-6">
+        <Brand />
+        <p className="ml-3 hidden truncate text-muted md:block">{me.city}, {me.diet}{me.allergens.length > 0 && `, no ${me.allergens.join(", ").replaceAll("_", " ")}`}</p>
+        <nav className="ml-auto flex items-center font-semibold sm:gap-2">
+          <button className="min-h-11 rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk lg:hidden" aria-expanded={showCart} onClick={() => setShowCart(!showCart)}>{showCart ? "Chat" : `Cart (${count})`}</button>
+          <button className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk disabled:opacity-50" disabled={busy || fresh} onClick={newChat} aria-label="New chat"><span className="sm:hidden"><Plus /></span><span className="max-sm:hidden">New chat</span></button>
+          <Link className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk" href="/settings" aria-label="Settings"><span className="sm:hidden"><Sliders /></span><span className="max-sm:hidden">Settings</span></Link>
+          <ThemeToggle />
         </nav>
       </header>
       <div className="flex min-h-0 flex-1">
         <main className={`min-w-0 flex-1 flex-col ${showCart ? "hidden lg:flex" : "flex"}`}>
-          <div className="relative flex-1 overflow-y-auto px-4 py-6">
-            <div className="mx-auto max-w-2xl space-y-5" role="log" aria-live="polite" aria-busy={busy}>
-              {msgs.length === 0 && (
-                <div>
-                  <h2 className="text-2xl font-bold tracking-tight">What are you in the mood for?</h2>
-                  <p className="mt-1 text-muted">Name a dish, a budget or a craving. English or Hinglish, both work.</p>
-                </div>
-              )}
+          <div className={`relative overflow-y-auto px-4 sm:px-6 ${fresh ? "flex flex-1 flex-col justify-center py-8" : "flex-1 py-6"}`}>
+            <div className="mx-auto w-full max-w-2xl space-y-5" role="log" aria-live="polite" aria-busy={busy}>
+              {fresh && <h2 className="text-4xl font-bold tracking-tight text-balance sm:text-5xl">What are we eating {meal}?</h2>}
               {msgs.map((m) => m.role === "user" ? (
-                <p key={m.id} className="ml-auto w-fit max-w-[85%] rounded-xl bg-leaf-soft px-4 py-2 whitespace-pre-wrap break-words">{m.text}</p>
+                <p key={m.id} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 whitespace-pre-wrap break-words text-on-bubble">{m.text}</p>
               ) : (
                 <div key={m.id} className="max-w-[95%] space-y-3">
                   {m.tools && <Trace tools={m.tools} />}
-                  {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
-                  {!m.text && !m.error && !m.order && <p className="text-muted">Thinking…</p>}
+                  {m.text && <p className="text-[1.0625rem] leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>}
+                  {!m.text && !m.error && !m.order && <p className="animate-pulse text-muted">Thinking…</p>}
                   {m.preview && !m.order && (
                     <PreviewCard preview={m.preview} active={m.preview === lastPreview && !busy} again={Boolean(m.again)}
                       onConfirm={() => send(m.again ? `Yes, order for ${rupees(m.preview!.cart.total)}` : "Yes, place the order", { confirmation_id: m.preview!.confirmation_id })}
                       onCancel={() => send("No")} />
                   )}
                   {m.order && <OrderCard order={m.order} onCancel={() => cancel(m.order!)} />}
-                  {m.error && <p role="alert" className="rounded-lg bg-amber-soft px-3 py-2 text-sm text-amber">{m.error}</p>}
+                  {m.error && <p role="alert" className="note">{m.error}</p>}
                 </div>
               ))}
               <div ref={end} />
             </div>
-          </div>
-          <div className="border-t border-line px-4 py-3">
-            <div className="mx-auto max-w-2xl">
-              {msgs.length === 0 && ideas.length > 0 && (
-                <div className="mb-3 flex flex-wrap gap-2">
-                  {ideas.map((s) => <button key={s.label} className="btn-quiet font-medium" disabled={busy} onClick={() => send(s.message)}>{s.label}</button>)}
+            {fresh && (
+              <div className="mx-auto w-full max-w-2xl">
+                <p className="mt-2 mb-6 text-lg text-muted">Name a dish, a budget or a craving. English, Hindi and Hinglish all work.</p>
+                {composer}
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  {ideas.map((s) => (
+                    <button key={s.label} className="flex items-center gap-3 rounded-2xl bg-sunk p-3 text-left font-semibold transition-colors hover:bg-accent-soft disabled:opacity-50" disabled={busy} onClick={() => send(s.message)}>
+                      <DishArt name={s.message} size={52} />{s.label}
+                    </button>
+                  ))}
                 </div>
-              )}
-              {notice && <p role="status" className="mb-2 text-sm text-amber">{notice}</p>}
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-                <label htmlFor="message" className="sr-only">Message Genie</label>
-                <input id="message" className="field min-w-0 flex-1" maxLength={600} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
-                  placeholder={listening ? "Listening…" : "Something spicy under ₹300, no peanuts"} />
-                {voice && (
-                  <>
-                    <label htmlFor="lang" className="sr-only">Voice language</label>
-                    <select id="lang" className="hidden rounded-lg border border-line bg-card px-2 text-sm sm:block" value={lang} onChange={(e) => setLang(e.target.value)}>
-                      {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                    </select>
-                    <button type="button" className={listening ? "btn-main" : "btn-quiet"} disabled={busy} onClick={toggleMic}>{listening ? "Stop" : "Speak"}</button>
-                  </>
-                )}
-                <button className="btn-main" disabled={busy || !text.trim()}>Send</button>
-              </form>
-            </div>
+              </div>
+            )}
           </div>
+          {!fresh && <div className="px-4 pt-2 pb-4 sm:px-6"><div className="mx-auto max-w-2xl">{composer}</div></div>}
         </main>
-        <aside aria-label="Cart" className={`relative w-full overflow-y-auto border-line bg-card p-5 lg:block lg:w-96 lg:border-l ${showCart ? "block" : "hidden"}`}>{panel}</aside>
+        <aside aria-label="Cart" className={`relative w-full overflow-y-auto border-line p-5 sm:p-6 lg:block lg:w-[25rem] lg:border-l ${showCart ? "block" : "hidden"}`}>{panel}</aside>
       </div>
     </div>
   );

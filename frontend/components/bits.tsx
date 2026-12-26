@@ -1,10 +1,11 @@
+import { DishArt } from "./DishArt";
 import { ALLERGENS, CITIES, DIETS, type CartItem, rupees } from "@/lib/api";
 
 /** India's veg / non-veg mark. */
 export function VegMark({ type }: { type: string }) {
   const [color, label] = type === "veg" ? ["#1a8a4a", "Vegetarian"] : type === "egg" ? ["#c98a00", "Contains egg"] : ["#b3261e", "Non-vegetarian"];
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" role="img" aria-label={label} className="mt-1 shrink-0">
+    <svg width="14" height="14" viewBox="0 0 14 14" role="img" aria-label={label} className="shrink-0">
       <rect x="1" y="1" width="12" height="12" rx="2" fill="none" stroke={color} strokeWidth="1.5" />
       <circle cx="7" cy="7" r="3" fill={color} />
     </svg>
@@ -13,9 +14,10 @@ export function VegMark({ type }: { type: string }) {
 
 export function Lines({ items }: { items: CartItem[] }) {
   return (
-    <ul className="space-y-1.5">
+    <ul className="space-y-2">
       {items.map((i) => (
-        <li key={`${i.dish_id}-${i.added_by_guest}`} className="flex items-start gap-2 text-sm">
+        <li key={`${i.dish_id}-${i.added_by_guest}`} className="flex items-center gap-3">
+          <DishArt name={i.name} size={44} />
           <VegMark type={i.veg_type} />
           <span className="min-w-0 flex-1">{i.quantity} × {i.name}{i.added_by_guest && <span className="text-muted"> (guest {i.added_by_guest})</span>}</span>
           <span className="tabular-nums">{rupees(i.line_total)}</span>
@@ -44,8 +46,8 @@ export function DietFields({ diet, allergens, onChange }: { diet: string; allerg
           {ALLERGENS.map(([v, l]) => {
             const on = allergens.includes(v);
             return (
-              <label key={v} className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm has-focus-visible:outline-2 has-focus-visible:outline-leaf ${on ? "border-leaf bg-leaf-soft font-semibold" : "border-line"}`}>
-                <input type="checkbox" className="accent-(--leaf)" checked={on} onChange={() => onChange({ allergens: on ? allergens.filter((a) => a !== v) : [...allergens, v] })} />
+              <label key={v} className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border px-3 has-focus-visible:outline-2 has-focus-visible:outline-accent ${on ? "border-accent bg-accent-soft font-semibold" : "border-line"}`}>
+                <input type="checkbox" className="accent-(--accent)" checked={on} onChange={() => onChange({ allergens: on ? allergens.filter((a) => a !== v) : [...allergens, v] })} />
                 {l}
               </label>
             );
@@ -68,7 +70,7 @@ export function ProfileFields({ value, onChange }: { value: ProfileValues; onCha
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="budget">Usual budget in rupees (optional)</label>
+          <label className="label" htmlFor="budget">Usual budget, ₹ (optional)</label>
           <input id="budget" className="field" type="number" min={1} max={1000000} inputMode="numeric" value={value.budget} onChange={(e) => set({ budget: e.target.value })} />
         </div>
       </div>

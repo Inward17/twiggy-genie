@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { api, type Me } from "@/lib/api";
+import { TopBar } from "./Chrome";
+import { DishArt } from "./DishArt";
 import { emptyProfile, ProfileFields, toBody } from "./bits";
 
 export function AuthForm({ onDone }: { onDone: (me: Me) => void }) {
@@ -26,10 +28,16 @@ export function AuthForm({ onDone }: { onDone: (me: Me) => void }) {
   }
 
   return (
-    <main className="mx-auto max-w-lg px-4 py-10">
-      <h1 className="text-3xl font-bold tracking-tight text-balance">Tell Genie what you feel like eating</h1>
+    <>
+    <TopBar />
+    <main className="mx-auto max-w-lg px-4 pt-6 pb-12">
+      <div className="mb-4 flex -space-x-3">{["Masala Dosa", "Veg Dum Biryani", "Paneer Butter Masala", "Gulab Jamun"].map((d) => <DishArt key={d} name={d} size={64} />)}</div>
+      <h1 className="text-4xl font-bold tracking-tight text-balance">Tell Genie what you feel like eating</h1>
       <p className="mt-2 text-muted">It finds the dish, checks it against your diet and allergies, and orders only after you say yes.</p>
-      <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-line bg-card p-5">
+      <button className="mt-3 min-h-10 font-semibold text-accent underline underline-offset-4" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); }}>
+        {signup ? "I already have an account" : "Create a new account"}
+      </button>
+      <form onSubmit={submit} className="panel mt-3 space-y-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{signup ? "Create your account" : "Log in"}</h2>
         <div>
           <label className="label" htmlFor="email">Email</label>
@@ -44,9 +52,7 @@ export function AuthForm({ onDone }: { onDone: (me: Me) => void }) {
         {error && <p role="alert" className="text-sm font-medium text-chilli">{error}</p>}
         <button className="btn-main w-full" disabled={busy}>{busy ? "One moment…" : signup ? "Create account" : "Log in"}</button>
       </form>
-      <button className="mt-4 min-h-10 text-sm font-semibold text-leaf underline underline-offset-4" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); }}>
-        {signup ? "I already have an account" : "Create a new account"}
-      </button>
     </main>
+    </>
   );
 }
