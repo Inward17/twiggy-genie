@@ -36,6 +36,12 @@ HISTORY = 12
 IST = timezone(timedelta(hours=5, minutes=30))
 CART_TOOLS = {"add_to_cart", "update_cart_item"}
 
+ASK = {"English": "What would you like to eat? You can name a dish, a cuisine or a budget.",
+       "Hinglish": "Aap kya khana chahenge? Koi dish, cuisine ya budget bata dijiye.",
+       "Hindi": "आप क्या खाना चाहेंगे? कोई डिश, कुज़ीन या बजट बता दीजिए।"}
+MARKER = re.compile(r"\A(?:\s*_\w*thought\w*_?\s*)+")  # the lite model sometimes starts a reply with "_not_the_end_thought"
+HEAD = 60
+
 SYSTEM = """You are Genie, the ordering assistant of Twiggy, a food delivery app. You are friendly, quick and brief.
 
 How to work
@@ -79,7 +85,7 @@ async def model_stream(contents: list, system: str, tools: list) -> AsyncIterato
     """One model call. Falls back to the second model if the first is rate limited, down or silent before it says anything."""
     client = _llm()
     config = types.GenerateContentConfig(
-        system_instruction=system, tools=[types.Tool(function_declarations=tools)] if tools else None,
+        system_instruction=system, tools=[types.Tool(function_declarations=tools)],
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW))
     for i, model in enumerate(MODELS):
@@ -260,20 +266,21 @@ class Turn:
 
     async def think(self) -> AsyncIterator[dict]:
         cart = (await commerce.view_cart(self.user.id)).model_dump(mode="json")
+        message = self.conv["history"][-1]["text"]
+        # Ask or act: with an empty cart and nothing to search for, code asks once. Everything else goes to the model.
+        if understand.is_vague(message) and not cart["items"] and not self.conv["asked"]:
+            yield self.say(ASK[understand.language(message)])
+            return
         system = self.system(cart)
         tools = [types.FunctionDeclaration(name=t.name, description=t.description, parameters_json_schema=t.input_schema)
                  for t in (await self.mcp.list_tools()).tools if t.name != "place_order"]
-        # Ask or act: with an empty cart and nothing to search for, the model gets no tools, so it can only ask.
-        if understand.is_vague(self.conv["history"][-1]["text"]) and not cart["items"] and not self.conv["asked"]:
-            tools = []
-            system += "\nThe user has given nothing to go on. Ask one short question about what they would like. You have no tools in this turn."
         allowed = {t.name for t in tools}
         contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                     for m in self.conv["history"][-HISTORY:]]
         while contents[0].role != "user":
             contents.pop(0)
         for _ in range(MAX_STEPS):
-            parts, calls, usage, model = [], [], None, MODELS[0]
+            parts, calls, usage, model, head = [], [], None, MODELS[0], ""
             self.usage["paced_seconds"] += await _pace()
             async for chunk in model_stream(contents, system, tools):
                 usage = chunk.usage_metadata or usage  # running totals; the last one counts
@@ -283,7 +290,14 @@ class Turn:
                     if part.function_call:
                         calls.append(part.function_call)
                     elif part.text and not part.thought:
-                        yield self.say(part.text)
+                        # Hold back the first few characters so a marker split across chunks is still caught.
+                        if head is None:
+                            yield self.say(part.text)
+                        elif len(head := head + part.text) >= HEAD:
+                            yield self.say(MARKER.sub("", head))
+                            head = None
+            if head and (rest := MARKER.sub("", head)):
+                yield self.say(rest)
             self.usage["model_calls"] += 1
             if usage:
                 tokens = usage.prompt_token_count or 0, (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)

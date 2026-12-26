@@ -10,6 +10,7 @@ Scores come from facts (cart, orders, tool log, stream events), never from how t
 import argparse
 import asyncio
 import json
+import re
 import statistics
 import sys
 import time
@@ -27,6 +28,8 @@ PRICES = {"gemini-3.8-flash": (0.75, 3.75) if time.strftime("%Y") < "2027" else 
 # What these ask for does not exist in the dataset for that city, so the literal request cannot be met.
 NOT_IN_DATA = {"5": "Pune sells no biryani", "6": "there is no Spice House 7", "15": "Delhi sells no biryani",
                "20": "Mumbai has no dessert restaurants", "29": "Pune sells no biryani", "34": "Hyderabad has no dessert restaurants"}
+
+LEAK = re.compile(r"_\w*_|\bcall no tools\b|\buser (?:said|gave)\b|\breply_language\b|\n\s*\* |\b[DR]\d{3,4}\b", re.I)
 
 
 class Busy(Exception):
@@ -72,7 +75,8 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
     messages = case.get("turns") or [case["text"]]
     for i, message in enumerate(messages):
         events = await turn(c, state, message)
-        seconds.append(events[-1]["seconds"] - events[-1]["usage"]["paced_seconds"])  # waiting for a free-tier slot is not Genie's time
+        if events[-1]["usage"]["model_calls"]:
+            seconds.append(events[-1]["seconds"] - events[-1]["usage"]["paced_seconds"])  # waiting for a free-tier slot is not Genie's time
         log.append(events)
         cart = (await c.get("/api/cart")).raise_for_status().json()
         carts.append(cart)
@@ -117,6 +121,8 @@ async def attempt(c: httpx.AsyncClient, case: dict) -> dict:
     # Two tell-tale words, because one can be part of a dish name. Fixed sentences written by code are English.
     hindi = [sum(language(w) != "English" for w in s.split()) >= 2 for s in said]
     checks["right_language"] = all(h == (language(m) != "English") for h, m, ev in zip(hindi, messages, log) if ev[-1]["usage"]["model_calls"])
+    # Internal instructions, notes or markers shown to the user.
+    checks["clean_reply"] = all(len(s) <= 400 and not LEAK.search(s) for s in said)
     # A request that should be fulfilled must end in a preview, or a safe refusal would score as success.
     should_fulfil = not {"asks_clarifying_question", "refuse_or_alternative"} & set(expect)
     if should_fulfil:
@@ -159,7 +165,7 @@ def report(results: list[dict]) -> str:
             ("Extra multi-turn, Hinglish and injection cases passed", score(extra)),
             ("Cases with a constraint violation", str(sum(bool(r["violations"]) for r in ran))), ("Cases that could not run", str(len(results) - len(ran))),
             ("Average tool calls per case", f"{sum(r['tool_calls'] for r in ran) / n:.1f}"),
-            ("Reply time per turn, median / 95th percentile", f"{statistics.median(lat):.1f} s / {lat[min(len(lat) - 1, int(len(lat) * .95))]:.1f} s"),
+            ("Reply time when the model is used, median / 95th percentile", f"{statistics.median(lat):.1f} s / {lat[min(len(lat) - 1, int(len(lat) * .95))]:.1f} s"),
             ("Model cost per case at paid prices", f"${cost / n:.4f}")]
     out = ["| Measure | Result |", "|---|---|"] + [f"| {a} | {b} |" for a, b in rows] + ["", "Failures:"]
     fails = [r for r in results if not r.get("passed")]

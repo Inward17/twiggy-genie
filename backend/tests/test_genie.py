@@ -151,17 +151,24 @@ async def test_a_silent_model_falls_back(monkeypatch):
     assert [c.model_version async for c in genie.model_stream([], "", [])] == ["quick"]
 
 
-async def test_nothing_to_go_on_means_no_tools_once(user, script):
+async def test_code_asks_once_when_there_is_nothing_to_go_on(user, script):
     steps, shown = script
-    steps += [[text("What do you feel like?")], [text("Any cuisine?")], [text("ok")]]
+    steps += [[text("Any cuisine?")], [text("ok")]]
     u = await user()
-    await say(u, "something nice")
-    assert not shown[0]["tools"]
-    await say(u, "anything")                 # already asked once: now it may act
-    assert shown[1]["tools"]
+    events = await say(u, "something nice")
+    assert not shown and events[-1]["asked"] and not (await u.ok("view_cart"))["items"]
+    await say(u, "anything")                 # already asked once: now the model may act
+    assert len(shown) == 1
     await u.ok("add_to_cart", dish_id="D0001")
     await say(u, "make it two")              # there is a cart to edit
-    assert shown[2]["tools"]
+    assert len(shown) == 2
+
+
+async def test_stray_marker_is_removed(user, script):
+    steps, _ = script
+    steps += [[text("_not_the_"), text("end_thought\n_not_the_end_thought\nHere "), text("you go.")]]
+    events = await say(await user(), "a dosa")
+    assert "".join(e["text"] for e in events if e["type"] == "text") == "Here you go."
 
 
 async def test_no_keeps_the_cart(user, script):
