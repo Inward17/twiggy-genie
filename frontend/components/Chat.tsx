@@ -7,7 +7,7 @@ import { api, ApiError, type Cart, chat, type Me, type Order, type Preview, rupe
 import { canListen, listen, speak } from "@/lib/voice";
 import { OrderCard, PreviewCard, Trace } from "./Cards";
 import { CartPanel } from "./CartPanel";
-import { Brand, Clock, Mic, Plus, Send, Sliders, Stop, ThemeToggle } from "./Chrome";
+import { Brand, Mic, Plus, Send, Stop, Tabs, ThemeToggle } from "./Chrome";
 import { DishArt } from "./DishArt";
 import { MenuView, OrderStrip, Restaurants } from "./Storefront";
 
@@ -16,10 +16,11 @@ type Msg = { id: number; role: "user" | "assistant"; text: string; tools?: ToolS
 const LANGS = [["en-IN", "English"], ["hi-IN", "Hindi"]] as const;
 const finished = (s: string) => s === "DELIVERED" || s === "CANCELLED";
 
-/** The address decides the screen, so refresh and Back always work: "/" is the storefront, "?r=" a menu, "?id=" a chat. */
+/** The address decides the screen, so refresh and Back always work: "/" is the storefront, "?r=" a menu, "?id=" a chat,
+ * "?chat=new" an empty chat and "?cart=1" the cart, which is a screen of its own on phones and always at the side on wide screens. */
 export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const params = useSearchParams();
-  const chatId = params.get("id"), restaurant = params.get("r");
+  const chatId = params.get("id"), restaurant = params.get("r"), showCart = params.has("cart"), blank = params.has("chat");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [active, setActive] = useState<Order | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
@@ -27,11 +28,11 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState(false); // the message box moves after the first message; keep the cursor in it
-  const [showCart, setShowCart] = useState(false);
   const [voice, setVoice] = useState(false);
   const [lang, setLang] = useState("en-IN");
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState("");
+  const [lastChat, setLastChat] = useState<string | null>(null); // where the Genie tab returns to
   const conversation = useRef<string | null>(null);
   const sending = useRef(false);
   const nextId = useRef(1);
@@ -82,18 +83,20 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   }, [follow, setOrder]);
 
   useEffect(() => {
-    if (restaurant || sending.current || (chatId && chatId === conversation.current)) return;
+    if (restaurant || showCart || sending.current || (chatId && chatId === conversation.current)) return;
     conversation.current = chatId;
     setMsgs([]);
     if (!chatId) return;
-    let gone = false;
+    let gone = false, loaded = false;
     api<{ messages: Omit<Msg, "id">[] } | null>(`/chat?id=${encodeURIComponent(chatId)}`).catch(() => null).then((saved) => {
       if (gone) return;
+      loaded = true;
+      setLastChat(saved ? chatId : null);
       if (saved) setMsgs(saved.messages.map((m) => ({ ...m, id: nextId.current++ })));
       else history.replaceState(null, "", "/");
     });
-    return () => { gone = true; if (conversation.current === chatId && !sending.current) conversation.current = null; };
-  }, [chatId, restaurant]);
+    return () => { gone = true; if (!loaded && conversation.current === chatId) conversation.current = null; };
+  }, [chatId, restaurant, showCart, blank]);
 
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
 
@@ -101,8 +104,8 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
     if (!message.trim() || busy) return;
     setBusy(true);
     sending.current = true;
-    if (restaurant) history.pushState(null, "", "/"); // leave the menu; the chat's own address follows
-    setShowCart(false);
+    if (view === "home" && !showCart) { conversation.current = null; setMsgs([]); } // the home box starts a new chat
+    if (view !== "chat") history.pushState(null, "", "/?chat=new"); // the chat's own address follows
     setText("");
     setNotice("");
     push({ role: "user", text: message });
@@ -112,9 +115,9 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
       for await (const e of chat({ message, conversation_id: conversation.current, ...opts })) {
         if (e.type === "start") {
           conversation.current = e.conversation_id;
-          const url = `/?id=${e.conversation_id}`;
-          if (restaurant) history.replaceState(null, "", url);
-          else if (chatId !== e.conversation_id) history.pushState(null, "", url);
+          setLastChat(e.conversation_id);
+          // Only while the empty chat is still open: the user may already have moved to another tab.
+          if (new URLSearchParams(location.search).has("chat")) history.replaceState(null, "", `/?id=${e.conversation_id}`);
         }
         else if (e.type === "text") { spoken += e.text; patch(id, (m) => ({ text: m.text + e.text })); }
         else if (e.type === "tool_call") patch(id, (m) => ({ tools: [...(m.tools ?? []), { name: e.name, args: e.args }] }));
@@ -162,24 +165,30 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   function newChat() {
     conversation.current = null;
-    history.pushState(null, "", "/");
+    setLastChat(null);
+    history.pushState(null, "", "/?chat=new");
     setMsgs([]);
   }
 
   const lastPreview = msgs.findLast((m) => m.preview || m.order)?.preview;
   const count = cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
-  const view = restaurant ? "menu" : chatId || msgs.length > 0 ? "chat" : "home";
+  const view = restaurant ? "menu" : showCart ? "home" : chatId || blank ? "chat" : "home";
   const panel = <CartPanel cart={cart} onCart={setCart} busy={busy} onPreview={reviewCart} />;
   const hour = new Date().getHours();
   const meal = hour < 4 ? "tonight" : hour < 11 ? "this morning" : hour < 16 ? "for lunch" : hour < 19 ? "this evening" : "for dinner";
 
+  const chips = ideas.map((s) => (
+    <button key={s.label} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-sunk py-1 pr-4 pl-1.5 text-left font-semibold transition-colors hover:bg-accent-soft disabled:opacity-50" disabled={busy} onClick={() => send(s.message)}>
+      <DishArt name={s.message} size={34} />{s.label}
+    </button>
+  ));
   const composer = (
     <div>
       {notice && <p role="status" className="mb-2 text-sm text-amber">{notice}</p>}
       <form className="flex items-center gap-1 rounded-[1.75rem] border border-line bg-card p-1.5 pl-5 shadow-[0_4px_24px_rgb(42_18_48/0.08)] focus-within:border-accent" onSubmit={(e) => { e.preventDefault(); setTyped(true); send(text); }}>
         <label htmlFor="message" className="sr-only">Message Genie</label>
         <input id="message" autoFocus={typed} className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" maxLength={600} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
-          placeholder={listening ? "Listening…" : "Ask Genie: something spicy under ₹300"} />
+          placeholder={listening ? "Listening…" : "Ask Genie for a dish or a craving"} />
         {voice && (
           <>
             <label htmlFor="lang" className="sr-only">Voice language</label>
@@ -196,44 +205,46 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center gap-3 border-b border-line px-4 py-2.5 sm:px-6">
-        <Brand />
-        <p className="ml-3 hidden min-w-0 truncate md:block"><span className="text-muted">Deliver to</span> <span className="font-semibold">{me.address || me.city}</span></p>
+      <header className="flex items-center gap-3 border-b border-line px-4 py-2 sm:px-6">
+        <span className="hidden sm:block"><Brand /></span><span className="sm:hidden"><Brand name={false} /></span>
+        <Link href="/settings" className="min-w-0 rounded-xl px-2 leading-tight hover:bg-sunk sm:ml-2">
+          <span className="block text-sm text-muted">Deliver to</span><span className="block truncate font-semibold">{me.address || me.city}</span>
+        </Link>
         <p className="hidden shrink-0 rounded-lg bg-sunk px-2.5 py-0.5 text-sm text-muted xl:block">{me.diet}{me.allergens.length > 0 && `, no ${me.allergens.join(", ").replaceAll("_", " ")}`}</p>
-        <nav className="ml-auto flex items-center font-semibold sm:gap-2">
-          <button className="min-h-11 rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk lg:hidden" aria-expanded={showCart} onClick={() => setShowCart(!showCart)}>{showCart ? "Close" : `Cart (${count})`}</button>
-          {view === "chat" && <button className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk disabled:opacity-50" disabled={busy} onClick={newChat} aria-label="New chat"><span className="sm:hidden"><Plus /></span><span className="max-sm:hidden">New chat</span></button>}
-          <Link className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk" href="/history" aria-label="History"><span className="sm:hidden"><Clock /></span><span className="max-sm:hidden">History</span></Link>
-          <Link className="flex min-h-11 min-w-11 items-center justify-center rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk" href="/settings" aria-label="Settings"><span className="sm:hidden"><Sliders /></span><span className="max-sm:hidden">Settings</span></Link>
-          <span className="max-sm:hidden"><ThemeToggle /></span>
+        <nav aria-label="Pages" className="ml-auto flex shrink-0 items-center font-semibold lg:gap-2">
+          {view === "chat" && !showCart && <button className="flex min-h-11 items-center gap-1 rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk disabled:opacity-50" disabled={busy || (blank && msgs.length === 0)} onClick={newChat}><Plus />New chat</button>}
+          {view !== "chat" && <Link className="hidden min-h-11 items-center rounded-xl px-2.5 hover:bg-sunk lg:flex" href="/?chat=new">Chat with Genie</Link>}
+          <Link className="hidden min-h-11 items-center rounded-xl px-2.5 hover:bg-sunk lg:flex" href="/history">History</Link>
+          <Link className="hidden min-h-11 items-center rounded-xl px-2.5 hover:bg-sunk lg:flex" href="/settings">Settings</Link>
+          <ThemeToggle />
         </nav>
       </header>
       <div className="flex min-h-0 flex-1">
         <main className={`min-w-0 flex-1 flex-col ${showCart ? "hidden lg:flex" : "flex"}`}>
           {/* Hidden rather than removed, so Back from a menu keeps the scroll position and filters. */}
-          <div className={`flex-1 overflow-y-auto px-4 py-6 sm:px-6 ${view === "home" ? "" : "hidden"}`}>
-            <div className="mx-auto w-full max-w-5xl space-y-8">
+          <div className={`relative flex-1 overflow-y-auto px-4 pt-4 pb-6 sm:px-6 sm:pt-6 ${view === "home" ? "" : "hidden"}`}>
+            <div className="mx-auto w-full max-w-5xl space-y-6">
               {active && !finished(active.status) && <OrderStrip order={active} onCancel={() => cancel(active)} />}
               <section>
-                <h1 className="mb-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl">What are we eating {meal}?</h1>
+                <h1 className="mb-3 text-[1.75rem] font-bold tracking-tight text-balance sm:text-4xl">What are we eating {meal}?</h1>
                 {view === "home" && composer}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {ideas.map((s) => (
-                    <button key={s.label} className="flex min-h-11 items-center gap-2 rounded-full bg-sunk py-1 pr-4 pl-1.5 text-left font-semibold transition-colors hover:bg-accent-soft disabled:opacity-50" disabled={busy} onClick={() => send(s.message)}>
-                      <DishArt name={s.message} size={34} />{s.label}
-                    </button>
-                  ))}
-                </div>
+                <div className="swipe mt-3 lg:flex-wrap">{chips}</div>
               </section>
-              <Restaurants shown={view === "home"} />
+              <Restaurants shown={view === "home"} diet={me.diet} />
             </div>
           </div>
-          {restaurant && <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6"><div className="mx-auto w-full max-w-3xl"><MenuView key={restaurant} id={restaurant} cart={cart} onCart={setCart} onAsk={send} /></div></div>}
+          {restaurant && <div className="relative flex-1 overflow-y-auto px-4 py-2 sm:px-6 sm:py-4"><div className="mx-auto w-full max-w-3xl"><MenuView key={restaurant} id={restaurant} diet={me.diet} cart={cart} onCart={setCart} onAsk={send} /></div></div>}
           {view === "chat" && (
             <>
               <div className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-6">
                 <div className="mx-auto w-full max-w-2xl space-y-5" role="log" aria-live="polite" aria-busy={busy}>
-                  {msgs.length === 0 && <p className="animate-pulse text-muted">Opening your chat…</p>}
+                  {msgs.length === 0 && (blank ? (
+                    <div className="space-y-4 pt-6">
+                      <h1 className="text-3xl font-bold tracking-tight">Hi, I’m Genie. What do you feel like eating?</h1>
+                      <p className="text-lg text-muted">Name a dish, a budget or a craving. English, Hindi and Hinglish all work.</p>
+                      <div className="flex flex-wrap gap-2">{chips}</div>
+                    </div>
+                  ) : <p className="animate-pulse text-muted">Opening your chat…</p>)}
                   {msgs.map((m) => m.role === "user" ? (
                     <p key={m.id} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 whitespace-pre-wrap break-words text-on-bubble">{m.text}</p>
                   ) : (
@@ -254,15 +265,16 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
                   <div ref={end} />
                 </div>
               </div>
-              <div className="px-4 pt-2 pb-4 sm:px-6"><div className="mx-auto max-w-2xl">{composer}</div></div>
+              <div className="px-4 pt-2 pb-3 sm:px-6"><div className="mx-auto max-w-2xl">{composer}</div></div>
             </>
           )}
           {view !== "chat" && count > 0 && (
-            <button className="btn-main m-3 justify-between lg:hidden" onClick={() => setShowCart(true)}><span>{count} {count === 1 ? "item" : "items"}, {rupees(cart!.total)}</span><span>View cart</span></button>
+            <Link href="/?cart=1" className="btn-main m-3 justify-between lg:hidden"><span>{count} {count === 1 ? "item" : "items"}, {rupees(cart!.total)}</span><span>View cart</span></Link>
           )}
         </main>
         <aside aria-label="Cart" className={`relative w-full overflow-y-auto border-line p-5 sm:p-6 lg:block lg:w-[25rem] lg:border-l ${showCart ? "block" : "hidden"}`}>{panel}</aside>
       </div>
+      <Tabs active={restaurant ? "home" : showCart ? "cart" : view} count={count} chat={lastChat} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Baloo_2, Mukta } from "next/font/google";
 import "./globals.css";
 
@@ -9,6 +9,12 @@ const mukta = Mukta({ variable: "--font-mukta", subsets: ["latin", "devanagari"]
 export const metadata: Metadata = {
   title: "Twiggy Genie",
   description: "Order food by chatting. Your diet and allergies are always respected.",
+};
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content", // the message box stays above the phone keyboard
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#1b1021" }],
 };
 
 // Runs before the first paint so the page never flashes in the wrong theme.

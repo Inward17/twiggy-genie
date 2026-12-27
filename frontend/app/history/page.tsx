@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Lines } from "@/components/bits";
-import { TopBar } from "@/components/Chrome";
+import { Tabs, TopBar } from "@/components/Chrome";
 import { api, ApiError, type Order, rupees, type SavedChat, STATUS } from "@/lib/api";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -21,9 +21,9 @@ export default function History() {
   if (error) return <p role="alert" className="p-8 text-center">{error}</p>;
   if (!data) return <p className="p-8 text-center text-muted">Loading…</p>;
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
       <TopBar />
-      <main className="mx-auto max-w-2xl space-y-10 px-4 pt-4 pb-12">
+      <main className="mx-auto w-full max-w-2xl flex-1 space-y-10 px-4 pt-4 pb-12">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold tracking-tight">History</h1>
           <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to home</Link>
@@ -58,6 +58,7 @@ export default function History() {
           )}
         </section>
       </main>
-    </>
+      <Tabs active="history" />
+    </div>
   );
 }

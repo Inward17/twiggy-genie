@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { TopBar } from "@/components/Chrome";
+import { Tabs, TopBar } from "@/components/Chrome";
 import { ProfileFields, type ProfileValues, toBody } from "@/components/bits";
 import { api, type Me } from "@/lib/api";
 
@@ -62,9 +62,9 @@ export default function Settings() {
 
   if (!profile) return <p className="p-8 text-center text-muted">Loading…</p>;
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
     <TopBar />
-    <main className="mx-auto max-w-2xl space-y-6 px-4 pt-4 pb-12">
+    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 px-4 pt-4 pb-12">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to home</Link>
@@ -108,6 +108,7 @@ export default function Settings() {
       </section>
       <button className="btn-quiet" onClick={logout}>Log out</button>
     </main>
-    </>
+    <Tabs active="profile" />
+    </div>
   );
 }

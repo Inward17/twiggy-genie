@@ -175,17 +175,23 @@ async def eval_token(body: Profile, request: Request) -> TokenOut:
 
 @app.get("/api/restaurants")
 async def restaurants(user: CurrentUser, query: str = "", cuisine: str | None = None, veg_only: bool = False,
+                      veg_type: Literal["veg", "jain", "egg", "nonveg"] | None = None,
                       max_price: int | None = None, min_rating: float | None = None, max_eta_minutes: int | None = None,
                       min_spice: int | None = None, max_spice: int | None = None, include_closed: bool = False,
                       sort_by: str = "rating", limit: int = 10) -> mcp_server.SearchOut:
-    return await mcp_server.run_search(user, query=query[:100], cuisine=cuisine, veg_only=veg_only, max_price=max_price,
+    return await mcp_server.run_search(user, query=query[:100], cuisine=cuisine, veg_only=veg_only, veg_type=veg_type, max_price=max_price,
                                        min_rating=min_rating, max_eta_minutes=max_eta_minutes, min_spice=min_spice,
                                        max_spice=max_spice, include_closed=include_closed, sort_by=sort_by, limit=limit)
 
 
+class MenuPage(mcp_server.MenuOut):
+    times_ordered: dict[str, int]  # dish id to number of orders, only for dishes that have been ordered
+
+
 @app.get("/api/restaurants/{restaurant_id}/menu")
-async def menu(restaurant_id: str, user: CurrentUser) -> mcp_server.MenuOut:
-    return await mcp_server.run_menu(user, restaurant_id)
+async def menu(restaurant_id: str, user: CurrentUser) -> MenuPage:
+    out = await mcp_server.run_menu(user, restaurant_id)
+    return MenuPage(**out.model_dump(), times_ordered=await commerce.times_ordered(out.restaurant.restaurant_id))
 
 
 class ItemIn(BaseModel):

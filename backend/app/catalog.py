@@ -145,7 +145,7 @@ class SearchResult:
 def search(*, city: str, lat: float, lng: float, rules: Rules, query: str = "", cuisine: str | None = None,
            veg_only: bool = False, max_price: int | None = None, min_rating: float | None = None,
            max_eta_minutes: int | None = None, min_spice: int | None = None, max_spice: int | None = None,
-           include_closed: bool = False, sort_by: str = "rating", limit: int = 6, dishes_per: int = 4) -> SearchResult:
+           veg_type: str | None = None, include_closed: bool = False, sort_by: str = "rating", limit: int = 6, dishes_per: int = 4) -> SearchResult:
     notes: list[str] = []
     local = [r for r in RESTAURANTS.values() if r.city == city]
     cuisines = sorted({r.cuisine for r in local if r.is_open})
@@ -174,7 +174,7 @@ def search(*, city: str, lat: float, lng: float, rules: Rules, query: str = "", 
                 continue
             matched_here = True
             text_matches += 1
-            if (veg_only and d.veg_type != "veg") or (max_price is not None and d.price > max_price) \
+            if (veg_only and d.veg_type != "veg") or (veg_type and not (d.jain_friendly if veg_type == "jain" else d.veg_type == veg_type)) or (max_price is not None and d.price > max_price) \
                     or (max_eta_minutes is not None and d.prep_minutes + travel > max_eta_minutes) \
                     or (min_spice is not None and d.spice_level < min_spice) \
                     or (max_spice is not None and d.spice_level > max_spice):

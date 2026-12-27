@@ -228,3 +228,32 @@ async def test_eval_token_validation(url):
         assert (await c.post("/api/eval/token", json={"diet": "Vegetarian", "allergens": ["Peanuts"], "city": "bangalore", "budget": 500})).status_code == 200
         assert (await c.post("/api/eval/token", json={"diet": "veg", "allergens": ["kryptonite"], "city": "Pune"})).status_code == 422
         assert (await c.post("/api/eval/token", json={"diet": "veg", "allergens": [], "city": "Paris"})).status_code == 422
+
+
+async def test_type_filter_never_widens_the_diet(user):
+    async def types(u, wanted):
+        r = await u.http.get("/api/restaurants", params={"veg_type": wanted, "limit": 20})
+        assert r.status_code == 200, r.text
+        return {d["veg_type"] for h in r.json()["restaurants"] for d in h["matching_dishes"]}
+    anyone = await user()
+    for t in ("veg", "egg", "nonveg"):
+        assert await types(anyone, t) == {t}
+    assert await types(await user(diet="veg"), "nonveg") == set()
+    jain = (await anyone.http.get("/api/restaurants", params={"veg_type": "jain", "limit": 20})).json()["restaurants"]
+    assert jain and all(DISHES[d["dish_id"]].jain_friendly for h in jain for d in h["matching_dishes"])
+    assert (await anyone.http.get("/api/restaurants", params={"veg_type": "fish"})).status_code == 422
+
+
+async def test_most_ordered_counts_real_uncancelled_orders(user):
+    dish = pick("Bengaluru", veg_type="veg")
+    menu = f"/api/restaurants/{dish.restaurant_id}/menu"
+    u = await user()
+
+    async def times():
+        return (await u.http.get(menu)).json()["times_ordered"].get(dish.id, 0)
+    await place(u, dish.id, 2)
+    assert await times() == 0  # test accounts do not make a dish popular
+    await pool().execute("UPDATE users SET is_eval = false WHERE id = (SELECT max(user_id) FROM orders)")
+    assert await times() == 1  # one order, however many portions
+    await u.ok("cancel_order")
+    assert await times() == 0

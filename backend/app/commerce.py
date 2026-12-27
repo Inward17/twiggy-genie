@@ -313,6 +313,15 @@ async def cancel_order(user_id: int, order_id: str | None = None) -> Order:
     return _order(row)
 
 
+async def times_ordered(restaurant_id: str) -> dict[str, int]:
+    """How many orders by real customers included each dish. Test accounts and cancelled orders do not count."""
+    # ponytail: counts on every menu view. Add an index on orders.restaurant_id if the table grows large.
+    rows = await pool().fetch("SELECT i->>'dish_id' AS dish, count(DISTINCT o.id) AS n FROM orders o JOIN users u ON u.id = o.user_id, "
+                              "jsonb_array_elements(o.items) i WHERE o.restaurant_id = $1 AND o.cancelled_at IS NULL AND NOT u.is_eval "
+                              "GROUP BY 1", restaurant_id)
+    return {r["dish"]: r["n"] for r in rows}
+
+
 async def past_orders(user_id: int, restaurant: str | None = None, limit: int = 5, cancelled: bool = False) -> list[Order]:
     rows = await pool().fetch("SELECT *, now() AS now FROM orders WHERE user_id = $1 AND ($2 OR cancelled_at IS NULL) "
                               "ORDER BY placed_at DESC LIMIT 50", user_id, cancelled)

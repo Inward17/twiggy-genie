@@ -2,12 +2,12 @@ import { DishArt } from "./DishArt";
 import { ALLERGENS, CITIES, DIETS, type CartItem, rupees } from "@/lib/api";
 
 /** India's veg / non-veg mark. */
-export function VegMark({ type }: { type: string }) {
-  const [color, label] = type === "veg" ? ["#1a8a4a", "Vegetarian"] : type === "egg" ? ["#c98a00", "Contains egg"] : ["#b3261e", "Non-vegetarian"];
+export function VegMark({ type, size = 14 }: { type: string; size?: number }) {
+  const [color, label] = type === "veg" ? ["#1a8a4a", "Vegetarian"] : type === "jain" ? ["#1a8a4a", "Jain"] : type === "egg" ? ["#c98a00", "Contains egg"] : ["#b3261e", "Non-vegetarian"];
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" role="img" aria-label={label} className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 14 14" role="img" aria-label={label} className="shrink-0">
       <rect x="1" y="1" width="12" height="12" rx="2" fill="none" stroke={color} strokeWidth="1.5" />
-      <circle cx="7" cy="7" r="3" fill={color} />
+      {type === "jain" ? <path d="M3.8 10.2C3 6 6 3.6 10.4 3.8 10.6 8 8 10.8 3.8 10.2Z" fill={color} /> : type === "nonveg" ? <path d="M7 3.6 10.6 10H3.4Z" fill={color} /> : <circle cx="7" cy="7" r="3" fill={color} />}
     </svg>
   );
 }
