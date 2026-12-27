@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, EmailStr, Field
 
-from . import auth, commerce, db, genie, groups, guards, mcp_server, suggest
+from . import auth, commerce, db, genie, groups, guards, mail, mcp_server, suggest
 from .auth import User
 from .guards import Refusal
 
@@ -29,7 +29,7 @@ app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
 # No credentials: other sites can use bearer tokens (browser MCP clients) but never the session cookie.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"], expose_headers=["Mcp-Session-Id"])
 
-STATUS = {"BAD_LOGIN": 401, "UNAUTHENTICATED": 401, "RATE_LIMITED": 429, "EMAIL_TAKEN": 409, "ORDER_NOT_FOUND": 404,
+STATUS = {"BAD_LOGIN": 401, "UNAUTHENTICATED": 401, "RATE_LIMITED": 429, "EMAIL_TAKEN": 409, "BAD_CODE": 400, "EMAIL_NOT_SENT": 502, "ORDER_NOT_FOUND": 404,
           "DISH_NOT_FOUND": 404, "RESTAURANT_NOT_FOUND": 404, "GROUP_NOT_FOUND": 404,
           "UNKNOWN_ALLERGEN": 422, "UNKNOWN_DIET": 422, "UNKNOWN_CITY": 422}
 
@@ -49,6 +49,7 @@ async def current_user(authorization: Annotated[str | None, Header()] = None, tw
     user = await auth.user_for_token(token, ("session", "eval")) if token else None
     if not user:
         raise Refusal("UNAUTHENTICATED", "Please log in.")
+    await db.rate_limit(f"api:{user.id}", db.PER_USER_PER_MINUTE, 60)
     return user
 
 
@@ -79,6 +80,16 @@ class Signup(Credentials, Profile):
     pass
 
 
+class Verify(Credentials):
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class CodeSent(BaseModel):
+    """No session yet: the emailed code is still needed."""
+    verify: Literal[True] = True
+    sent: bool = Field(description="False if the last code is under a minute old and still works")
+
+
 class Me(BaseModel):
     email: str | None
     city: str
@@ -99,17 +110,38 @@ async def _start_session(request: Request, response: Response, user_id: int) -> 
     return _me(await auth.load_user(user_id))
 
 
+async def _session_or_code(request: Request, response: Response, user_id: int, email: str, verified: bool) -> Me | CodeSent:
+    if verified:
+        return await _start_session(request, response, user_id)
+    response.status_code = 202
+    return CodeSent(sent=await mail.send_code(user_id, email.strip().lower()))
+
+
 @app.post("/api/auth/signup", status_code=201)
-async def signup(body: Signup, request: Request, response: Response) -> Me:
+async def signup(body: Signup, request: Request, response: Response) -> Me | CodeSent:
     await db.rate_limit(f"signup:{client_ip(request)}", 200, 3600)
-    return await _start_session(request, response, await auth.create_user(body.clean(), body.email, body.password))
+    user_id = await auth.create_user(body.clean(), body.email, body.password, verified=not mail.enabled())
+    return await _session_or_code(request, response, user_id, body.email, not mail.enabled())
 
 
 @app.post("/api/auth/login")
-async def login(body: Credentials, request: Request, response: Response) -> Me:
+async def login(body: Credentials, request: Request, response: Response) -> Me | CodeSent:
+    """Before the email is verified this sends a code instead, so it is also how to ask for a new one."""
     await db.rate_limit(f"login:{client_ip(request)}", 300, 900)
     await db.rate_limit(f"login:{body.email.lower()}", 10, 900)
-    return await _start_session(request, response, await auth.check_login(body.email, body.password))
+    user_id, verified = await auth.check_login(body.email, body.password)
+    return await _session_or_code(request, response, user_id, body.email, verified)
+
+
+@app.post("/api/auth/verify")
+async def verify(body: Verify, request: Request, response: Response) -> Me:
+    """Needs the password too: otherwise the owner of an inbox could activate a password someone else chose."""
+    await db.rate_limit(f"verify:{client_ip(request)}", 300, 900)
+    await db.rate_limit(f"verify:{body.email.lower()}", 20, 900)
+    user_id, verified = await auth.check_login(body.email, body.password)
+    if not verified:
+        await mail.check_code(user_id, body.code)
+    return await _start_session(request, response, user_id)
 
 
 @app.post("/api/auth/logout", status_code=204)

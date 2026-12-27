@@ -9,6 +9,7 @@ import asyncpg
 from .guards import Refusal
 
 _pool: asyncpg.Pool | None = None
+PER_USER_PER_MINUTE = int(os.getenv("PER_USER_PER_MINUTE", "120"))  # counted apart for the API and for MCP tool calls
 
 
 async def _init(conn: asyncpg.Connection) -> None:

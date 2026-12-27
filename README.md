@@ -127,7 +127,7 @@ Two Vercel projects from this repository, plus a Neon Postgres database in the s
 
 | Project root | Environment variables |
 |---|---|
-| `backend` | `DATABASE_URL` (Neon pooled address), `GEMINI_API_KEY`, `PUBLIC_URL` (the backend's own address) |
+| `backend` | `DATABASE_URL` (Neon pooled address), `GEMINI_API_KEY`, `PUBLIC_URL` (the backend's own address), `SMTP_USER` and `SMTP_PASSWORD` (sender of sign-up codes) |
 | `frontend` | `BACKEND_URL` (the backend's address) |
 
 On a free Gemini key, set `GEMINI_MODEL=gemini-3.5-flash-lite` on `backend`: it allows more requests a minute than the default model.

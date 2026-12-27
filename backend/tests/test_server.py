@@ -64,6 +64,61 @@ async def test_signup_login_tokens(url):
     assert not await pool().fetchval("SELECT count(*) FROM tokens WHERE hash = $1", token)
 
 
+async def test_signup_code(url, monkeypatch):
+    from app import mail
+    sent = []
+    monkeypatch.setenv("SMTP_USER", "twiggy@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "x")
+    monkeypatch.setattr(mail, "_send", lambda to, code: sent.append((to, code)))
+    who = {"email": "New@Example.com", "password": "long enough"}
+    async with httpx.AsyncClient(base_url=url) as c:
+        async def post(path, **extra):
+            return await c.post(f"/api/auth/{path}", json=who | extra)
+
+        async def age_code(seconds):
+            await pool().execute("UPDATE email_codes SET sent_at = sent_at - $1 * interval '1 second', expires_at = expires_at - $1 * interval '1 second'", seconds)
+
+        r = await post("signup")
+        assert r.status_code == 202 and r.json() == {"verify": True, "sent": True} and not c.cookies
+        assert (await c.get("/api/me")).status_code == 401
+        assert sent[0][0] == "new@example.com"
+        assert (await post("login")).json() == {"verify": True, "sent": False} and len(sent) == 1  # too soon to send another
+        wrong = f"{(int(sent[0][1]) + 1) % 10**6:06}"
+        assert [(await post("verify", code=wrong)).status_code for _ in range(5)] == [400] * 5
+        assert (await post("verify", code=sent[0][1])).status_code == 400  # out of tries, even with the right code
+        await age_code(61)
+        assert (await post("login")).json()["sent"]
+        await age_code(601)
+        assert (await post("verify", code=sent[1][1])).status_code == 400  # expired
+
+        # Someone else signs up with the same unproven address: only their own password goes with the new code.
+        assert (await c.post("/api/auth/signup", json=who | {"password": "somebody else"})).status_code == 202
+        assert (await post("verify", code=sent[2][1])).status_code == 401
+        assert (await post("signup")).status_code == 202
+        assert (await post("verify", code=sent[3][1])).status_code == 200
+        assert (await c.get("/api/me")).json()["email"] == "new@example.com"
+        assert (await post("signup")).status_code == 409
+        c.cookies.clear()
+        assert (await post("login")).status_code == 200 and len(sent) == 4  # verified once is enough
+
+        def fail(*_):
+            raise OSError
+        monkeypatch.setattr(mail, "_send", fail)
+        assert (await c.post("/api/auth/signup", json=who | {"email": "b@example.com"})).status_code == 502
+
+
+async def test_limit_per_user(user, monkeypatch):
+    from app import db
+    a, b = await user(), await user()
+    monkeypatch.setattr(db, "PER_USER_PER_MINUTE", 0)
+    r = await a.http.get("/api/me")
+    assert r.status_code == 429 and r.json()["error"] == "RATE_LIMITED"
+    await a.refused("view_cart", "RATE_LIMITED")
+    monkeypatch.setattr(db, "PER_USER_PER_MINUTE", 3)
+    codes = [(await b.http.get("/api/me")).status_code for _ in range(8)]
+    assert 429 in codes and codes[0] == 200  # one user's calls do not use up another's
+
+
 async def test_users_are_isolated(user):
     a, b = await user(), await user()
     order = await place(a, "D0001")

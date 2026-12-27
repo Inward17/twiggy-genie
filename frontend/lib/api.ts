@@ -1,4 +1,5 @@
 export type Me = { email: string | null; city: string; address: string; diet: string; allergens: string[]; budget: number | null };
+export type CodeSent = { verify: true; sent: boolean };
 export type CartItem = {
   dish_id: string; name: string; quantity: number; unit_price: number; line_total: number;
   spice_level: number; veg_type: string; allergens: string[]; added_by_guest: number | null;

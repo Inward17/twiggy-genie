@@ -61,15 +61,19 @@ def clean_profile(*, city: str, diet: str, allergens, budget: int | None, addres
                 allergens=sorted(normalise_allergens(allergens)), budget=budget)
 
 
-async def create_user(profile: dict, email: str | None = None, password: str | None = None, is_eval: bool = False) -> int:
+async def create_user(profile: dict, email: str | None = None, password: str | None = None, is_eval: bool = False,
+                      verified: bool = True) -> int:
     password_hash = await asyncio.to_thread(_hasher.hash, password) if password else None
+    email = email.strip().lower() if email else None
     async with pool().acquire() as conn, conn.transaction():
+        # An unproven sign-up must not lock the real owner out of their address.
+        await conn.execute("DELETE FROM users WHERE email = $1 AND NOT verified", email)
         try:
             uid = await conn.fetchval(
-                "INSERT INTO users (email, password_hash, city, address, lat, lng, diet, allergens, budget, is_eval) "
-                "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
-                email.strip().lower() if email else None, password_hash, profile["city"], profile["address"], profile["lat"],
-                profile["lng"], profile["diet"], profile["allergens"], profile["budget"], is_eval)
+                "INSERT INTO users (email, password_hash, city, address, lat, lng, diet, allergens, budget, is_eval, verified) "
+                "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
+                email, password_hash, profile["city"], profile["address"], profile["lat"],
+                profile["lng"], profile["diet"], profile["allergens"], profile["budget"], is_eval, verified)
         except asyncpg.UniqueViolationError:
             raise Refusal("EMAIL_TAKEN", "An account with this email already exists.") from None
         await conn.execute("INSERT INTO carts (user_id) VALUES ($1)", uid)
@@ -82,15 +86,16 @@ async def update_profile(user_id: int, profile: dict) -> None:
         user_id, *(profile[k] for k in ("city", "address", "lat", "lng", "diet", "allergens", "budget")))
 
 
-async def check_login(email: str, password: str) -> int:
-    row = await pool().fetchrow("SELECT id, password_hash FROM users WHERE email = $1", email.strip().lower())
+async def check_login(email: str, password: str) -> tuple[int, bool]:
+    """The user's id, and whether their email is verified."""
+    row = await pool().fetchrow("SELECT id, password_hash, verified FROM users WHERE email = $1", email.strip().lower())
     try:  # verify against a dummy hash too, so timing does not reveal which emails exist
         await asyncio.to_thread(_hasher.verify, row["password_hash"] if row else _DUMMY_HASH, password)
     except VerificationError:
         row = None
     if not row:
         raise Refusal("BAD_LOGIN", "Email or password is incorrect.")
-    return row["id"]
+    return row["id"], row["verified"]
 
 
 async def issue_token(user_id: int, kind: str, label: str = "", minutes: int | None = None) -> str:

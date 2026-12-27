@@ -14,6 +14,17 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- False only between sign-up and typing the emailed code. No token is issued until then.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT true;
+
+CREATE TABLE IF NOT EXISTS email_codes (
+  user_id    BIGINT PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+  hash       TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  sent_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  tries      INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS tokens (
   id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   hash       TEXT NOT NULL UNIQUE,                 -- sha256; the raw token is never stored

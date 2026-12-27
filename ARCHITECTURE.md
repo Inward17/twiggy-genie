@@ -70,7 +70,9 @@ Eight restaurant descriptions in the dataset contain instructions aimed at assis
 
 ## Data and access
 
-Passwords use Argon2. Only hashes of tokens are stored. The user always comes from the token; no tool or route accepts a user id. Rate limits are counted in Postgres because serverless instances do not share memory. The MCP server is stateless, so any instance can answer any request.
+Passwords use Argon2. Only hashes of tokens are stored. The user always comes from the token; no tool or route accepts a user id. Rate limits are counted in Postgres because serverless instances do not share memory. Each user gets 120 API requests and 120 MCP tool calls a minute, and 20 Genie messages a minute, 200 a day. The MCP server is stateless, so any instance can answer any request.
+
+When SMTP is configured, sign-up emails a 6-digit code and no session exists until it is entered. A code lasts 10 minutes and allows 5 tries. Entering it needs the password as well, so the owner of an inbox cannot activate an account whose password someone else chose.
 
 ## Known limits
 

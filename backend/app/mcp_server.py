@@ -13,7 +13,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import AnyHttpUrl, BaseModel, Field
 
-from . import auth, catalog, commerce, guards
+from . import auth, catalog, commerce, db, guards
 from .guards import Refusal
 
 PUBLIC_URL = os.getenv("PUBLIC_URL", "http://localhost:8000").rstrip("/")
@@ -55,7 +55,9 @@ def _uid() -> int:
 
 @asynccontextmanager
 async def _refusals():
+    """Wraps every tool: counts the call against the user's limit and turns refusals into tool errors."""
     try:
+        await db.rate_limit(f"mcp:{_uid()}", db.PER_USER_PER_MINUTE, 60)
         yield
     except Refusal as r:
         raise ToolError(str(r)) from None
