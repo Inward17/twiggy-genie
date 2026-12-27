@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -17,7 +18,9 @@ async def _init(conn: asyncpg.Connection) -> None:
 async def connect() -> None:
     global _pool
     # statement_cache_size=0: Neon's pooler (pgbouncer) cannot keep prepared statements.
-    _pool = await asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=0, max_size=int(os.getenv("DB_POOL_SIZE", "8")),
+    # asyncpg sends unknown address options to the server, which rejects channel_binding from Neon's copy button.
+    url = re.sub(r"channel_binding=\w+&?", "", os.environ["DATABASE_URL"]).rstrip("?&")
+    _pool = await asyncpg.create_pool(url, min_size=0, max_size=int(os.getenv("DB_POOL_SIZE", "8")),
                                       statement_cache_size=0, init=_init, command_timeout=20)
     schema = (Path(__file__).resolve().parent.parent / "schema.sql").read_text(encoding="utf-8")
     async with _pool.acquire() as conn, conn.transaction():
