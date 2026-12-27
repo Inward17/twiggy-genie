@@ -2,6 +2,9 @@
 
 Order food by chatting, or from any assistant that speaks MCP. Diet, allergy, budget and confirmation rules are enforced by the server, so they hold whichever assistant is asking.
 
+**Live app:** https://twiggy-genie-three-umber.vercel.app<br>
+**MCP server:** `https://twiggy-genie-three-umber.vercel.app/mcp`
+
 - **Commerce API and MCP server:** FastAPI, Postgres, the official MCP Python SDK
 - **Genie:** a Gemini agent that uses the same MCP server over HTTP
 - **Web app:** Next.js, with streaming chat, live cart, order tracking, voice and group orders
@@ -21,7 +24,7 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md)
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:8000/api/eval/token \
+curl -X POST https://twiggy-genie-three-umber.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":400}'
 ```
@@ -56,11 +59,11 @@ The server address is `/mcp` on the web app or the backend, using Streamable HTT
 - **MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, and add the `Authorization` header.
 - **Cursor**, in `.cursor/mcp.json`:
   ```json
-  {"mcpServers": {"twiggy": {"url": "http://localhost:8000/mcp", "headers": {"Authorization": "Bearer YOUR_TOKEN"}}}}
+  {"mcpServers": {"twiggy": {"url": "https://twiggy-genie-three-umber.vercel.app/mcp", "headers": {"Authorization": "Bearer YOUR_TOKEN"}}}}
   ```
 - **Claude**, or any client that cannot set headers: use the `mcp-remote` bridge.
   ```json
-  {"mcpServers": {"twiggy": {"command": "npx", "args": ["mcp-remote", "http://localhost:8000/mcp", "--header", "Authorization:${AUTH}"], "env": {"AUTH": "Bearer YOUR_TOKEN"}}}}
+  {"mcpServers": {"twiggy": {"command": "npx", "args": ["mcp-remote", "https://twiggy-genie-three-umber.vercel.app/mcp", "--header", "Authorization:${AUTH}"], "env": {"AUTH": "Bearer YOUR_TOKEN"}}}}
   ```
 
 | Tool | What it does |
