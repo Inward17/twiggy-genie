@@ -34,10 +34,10 @@ function Thali() {
             className="chip border-transparent text-ink aria-pressed:border-transparent aria-pressed:bg-bubble aria-pressed:text-on-bubble dark:aria-pressed:bg-brand dark:aria-pressed:text-on-brand">{r}</button>
         ))}
       </div>
-      <div className="thali mx-auto mt-8 aspect-square w-full max-w-3xl rounded-full bg-bubble text-on-bubble">
+      <div className="thali mx-auto mt-6 aspect-square w-[min(100%,max(17rem,100svh-18rem))] max-w-3xl rounded-full bg-bubble text-on-bubble">
         <p role="status" className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
           <span className="font-display text-[13cqw] leading-none font-semibold text-brand tabular-nums">{left}</span>
-          <span className="text-sm sm:text-lg">{left === DISHES.length ? "all fine for you" : `of ${DISHES.length} left for you`}</span>
+          <span className="text-[clamp(0.875rem,3.4cqw,1.125rem)]">{left === DISHES.length ? "all fine for you" : `of ${DISHES.length} left for you`}</span>
         </p>
         <ul>
           {DISHES.map(([name, has], i) => {
@@ -45,14 +45,14 @@ function Thali() {
             return (
               <li key={name} style={{ "--a": `${(i * 360) / DISHES.length}deg` } as React.CSSProperties}>
                 <span className={`block size-[16cqw] transition-[scale,opacity,filter] duration-300 origin-bottom [&>svg]:size-full ${why.length ? "scale-60 opacity-40 grayscale" : ""}`}><DishArt name={name} /></span>
-                <span className={`mt-1 text-xs leading-tight font-medium sm:text-base ${why.length ? "line-through opacity-75" : ""}`}>{name}</span>
+                <span className={`mt-1 text-[clamp(0.75rem,2.8cqw,1rem)] leading-tight font-medium ${why.length ? "line-through opacity-75" : ""}`}>{name}</span>
                 {why.length > 0 && <span className="sr-only">, left out: {why.join(", ").toLowerCase()}</span>}
               </li>
             );
           })}
         </ul>
       </div>
-      <p className="mx-auto mt-8 max-w-xl text-center text-lg text-balance">Set it once in your profile. Twiggy then refuses those dishes everywhere: on the menu, in chat and in group orders.</p>
+      <p className="mx-auto mt-6 max-w-xl text-center text-lg text-balance">Set it once in your profile. Twiggy then refuses those dishes everywhere: on the menu, in chat and in group orders.</p>
     </section>
   );
 }
