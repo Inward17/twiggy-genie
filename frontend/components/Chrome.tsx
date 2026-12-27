@@ -50,7 +50,7 @@ export function Tabs({ active, count = 0, chat }: { active: string; count?: numb
   return (
     <nav aria-label="Main" className="sticky bottom-0 z-20 grid shrink-0 grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
       {TABS.map(([key, href, label, Icon]) => (
-        <Link key={key} href={key === "chat" && chat ? `/?id=${chat}` : href} aria-current={active === key ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center text-xs font-medium transition-colors active:bg-accent-soft ${active === key ? "text-accent" : "text-muted"}`}>
+        <Link key={key} href={key === "chat" && chat ? `/?id=${chat}` : href} aria-current={active === key ? "page" : undefined} className={`relative m-1 flex min-h-13 flex-col items-center justify-center rounded-2xl text-xs font-medium transition-colors ${active === key ? "bg-bubble text-on-bubble" : "text-muted active:bg-accent-soft"}`}>
           <Icon />{label}
           {key === "cart" && count > 0 && <span className="absolute top-1 left-1/2 ml-1.5 min-w-5 rounded-full bg-brand px-1 text-center text-on-brand"><span className="sr-only">items: </span>{count}</span>}
         </Link>
