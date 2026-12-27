@@ -152,3 +152,8 @@ Two Vercel projects from this repository, plus a Neon Postgres database in the s
 On a free Gemini key, set `GEMINI_MODEL=gemini-3.5-flash-lite` on `backend`: it allows more requests a minute than the default model.
 
 Then run `evals/traps.py` against the web app's address.
+
+## AI usage log
+
+- **Claude Code (Anthropic):** used throughout for planning, writing the backend, frontend, tests and docs, debugging, and deployment. I set the requirements, chose the stack and features, tested the app, and reported problems that changed how Genie behaves, such as adding a dish when I had only typed "chinese".
+- **Gemini:** runs inside the app as Genie's model.
