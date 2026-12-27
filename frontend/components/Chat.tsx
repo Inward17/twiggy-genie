@@ -19,14 +19,14 @@ const finished = (s: string) => s === "DELIVERED" || s === "CANCELLED";
 
 /** The address decides the screen, so refresh and Back always work: "/" is the storefront, "?r=" a menu, "?id=" a chat,
  * "?chat=new" an empty chat and "?cart=1" the cart, which is a screen of its own on phones and always at the side on wide screens. */
-export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
+export function Chat({ me, ask, onLogout }: { me: Me; ask: string; onLogout: () => void }) {
   const params = useSearchParams();
   const chatId = params.get("id"), restaurant = params.get("r"), showCart = params.has("cart"), blank = params.has("chat");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [active, setActive] = useState<Order | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [ideas, setIdeas] = useState<Suggestion[] | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(ask);
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState(false); // the message box moves after the first message; keep the cursor in it
   const [voice, setVoice] = useState(false);
@@ -179,13 +179,13 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const meal = hour < 4 ? "tonight" : hour < 11 ? "this morning" : hour < 16 ? "for lunch" : hour < 19 ? "this evening" : "for dinner";
 
   const chips = !ideas ? <IdeaBones /> : ideas.map((s) => (
-    <button key={s.label} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-sunk py-1 pr-4 pl-1.5 text-left font-medium transition-colors hover:bg-accent-soft active:bg-accent-soft disabled:opacity-50" disabled={busy} onClick={() => send(s.message)}>
+    <button key={s.label} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full ${view === "home" ? "bg-card text-ink" : "bg-sunk"} py-1 pr-4 pl-1.5 text-left font-medium transition-colors hover:bg-accent-soft active:bg-accent-soft disabled:opacity-50`} disabled={busy} onClick={() => send(s.message)}>
       <DishArt name={s.message} size={34} />{s.label}
     </button>
   ));
   const composer = (
     <div>
-      {notice && <p role="status" className="mb-2 text-sm text-amber">{notice}</p>}
+      {notice && <p role="status" className={`mb-2 ${view === "home" ? "font-medium" : "text-sm text-amber"}`}>{notice}</p>}
       <form className="flex items-center gap-1 rounded-[1.75rem] border border-line bg-card p-1.5 pl-5 shadow-[0_4px_24px_rgb(42_18_48/0.08)] focus-within:border-accent" onSubmit={(e) => { e.preventDefault(); setTyped(true); send(text); }}>
         <label htmlFor="message" className="sr-only">Message Genie</label>
         <input id="message" autoFocus={typed} className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" maxLength={600} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
@@ -223,16 +223,16 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
       <div className="flex min-h-0 flex-1">
         <main className={`min-w-0 flex-1 flex-col ${showCart ? "hidden lg:flex" : "flex"}`}>
           {/* Hidden rather than removed, so Back from a menu keeps the scroll position and filters. */}
-          <div className={`relative flex-1 overflow-y-auto px-4 pt-4 pb-6 sm:px-6 sm:pt-6 ${view === "home" ? "" : "hidden"}`}>
-            <div className="mx-auto w-full max-w-5xl space-y-6">
-              {active && !finished(active.status) && <OrderStrip order={active} onCancel={() => cancel(active)} />}
-              <section>
-                <h1 className="mb-3 text-[1.75rem] font-semibold tracking-tight text-balance sm:text-4xl">What are we eating {meal}?</h1>
-                {view === "home" && composer}
+          <div className={`relative flex-1 overflow-y-auto pb-6 ${view === "home" ? "" : "hidden"}`}>
+            <section className="bg-brand px-4 pt-5 pb-5 text-on-brand sm:px-6 sm:pt-8 sm:pb-7 dark:bg-sunk dark:text-ink">
+              <div className="mx-auto w-full max-w-5xl">
+                {active && !finished(active.status) && <div className="mb-5 text-ink"><OrderStrip order={active} onCancel={() => cancel(active)} /></div>}
+                <h1 className="mb-4 text-4xl leading-none font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">What are we eating {meal}?</h1>
+                {view === "home" && <div className="text-ink">{composer}</div>}
                 <div className="swipe mt-3 lg:flex-wrap">{chips}</div>
-              </section>
-              <Restaurants shown={view === "home"} diet={me.diet} />
-            </div>
+              </div>
+            </section>
+            <div className="mx-auto w-full max-w-5xl px-4 pt-6 sm:px-6"><Restaurants shown={view === "home"} diet={me.diet} /></div>
           </div>
           {restaurant && <div className="relative flex-1 overflow-y-auto px-4 py-2 sm:px-6 sm:py-4"><div className="mx-auto w-full max-w-3xl"><MenuView key={restaurant} id={restaurant} diet={me.diet} cart={cart} onCart={setCart} onAsk={send} /></div></div>}
           {view === "chat" && (

@@ -24,14 +24,14 @@ class Suggestion(BaseModel):
 
 async def suggestions(user: User, now: datetime | None = None) -> list[Suggestion]:
     hour = (now or datetime.now(IST)).hour
-    _, slot, queries = next((s for s in reversed(SLOTS) if hour >= s[0]), SLOTS[-1])
+    _, _, queries = next((s for s in reversed(SLOTS) if hour >= s[0]), SLOTS[-1])
     rules, out = await commerce.current_rules(user), []
     if usual := await commerce.past_orders(user.id, limit=1):
         out.append(Suggestion(label=f"My usual from {usual[0].restaurant_name}", message=f"Order my usual from {usual[0].restaurant_name}"))
     for q in queries:
         if hits := catalog.search(city=user.city, lat=user.lat, lng=user.lng, rules=rules, query=q, limit=1).hits:
             name = hits[0].dishes[0].name.split(" (")[0]
-            out.append(Suggestion(label=f"{name} for {slot}", message=f"Show me {name} options"))
+            out.append(Suggestion(label=name, message=f"Show me {name} options"))
         if len(out) == 4:
             break
     return out

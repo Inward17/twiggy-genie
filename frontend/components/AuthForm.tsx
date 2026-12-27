@@ -6,7 +6,7 @@ import { TopBar } from "./Chrome";
 import { DishArt } from "./DishArt";
 import { emptyProfile, ProfileFields, toBody } from "./bits";
 
-export function AuthForm({ login, onDone }: { login: boolean; onDone: (me: Me) => void }) {
+export function AuthForm({ login, ask, onDone }: { login: boolean; ask: string; onDone: (me: Me) => void }) {
   const [mode, setMode] = useState<"signup" | "login">(login ? "login" : "signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,6 +63,7 @@ export function AuthForm({ login, onDone }: { login: boolean; onDone: (me: Me) =
       <div className="mb-4 flex -space-x-3">{["Masala Dosa", "Veg Dum Biryani", "Paneer Butter Masala", "Gulab Jamun"].map((d) => <DishArt key={d} name={d} size={64} />)}</div>
       <h1 className="text-4xl font-semibold tracking-tight text-balance">Tell Genie what you feel like eating</h1>
       <p className="mt-2 text-muted">It finds the dish, checks it against your diet and allergies, and orders only after you say yes.</p>
+      {ask && <p className="note mt-3">Your message is saved for after this step: {ask}</p>}
       <button className="mt-3 min-h-10 font-semibold text-accent underline underline-offset-4" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); }}>
         {signup ? "I already have an account" : "Create a new account"}
       </button>

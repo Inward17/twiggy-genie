@@ -12,6 +12,7 @@ import { HomeBones, Splash } from "./Loading";
 export function Home({ cookie }: { cookie: boolean }) {
   const [me, setMe] = useState<Me | null | undefined>(cookie ? undefined : null);
   const [error, setError] = useState("");
+  const [ask, setAsk] = useState(""); // typed on the landing page, put in the message box after sign-up
   const params = useSearchParams();
   const router = useRouter();
   const start = params.get("start");
@@ -23,9 +24,9 @@ export function Home({ cookie }: { cookie: boolean }) {
   let view;
   if (error) view = <div className="space-y-4 p-8 text-center"><p role="alert">{error}</p><button className="btn-main" onClick={() => location.reload()}>Try again</button></div>;
   else if (me === undefined) view = <HomeBones />;
-  else if (me) view = <Chat me={me} onLogout={() => setMe(null)} />;
-  else if (!params.size) view = <Landing />;
-  else view = <AuthForm key={start} login={start === "login"} onDone={(m) => { setMe(m); if (start) router.replace("/"); }} />; // other addresses open once signed in
+  else if (me) view = <Chat me={me} ask={ask} onLogout={() => setMe(null)} />;
+  else if (!params.size) view = <Landing onAsk={(t) => { setAsk(t); router.push("/?start=signup"); }} />;
+  else view = <AuthForm key={start} login={start === "login"} ask={ask} onDone={(m) => { setMe(m); if (start) router.replace("/"); }} />; // other addresses open once signed in
 
   return <><Splash ready={!!error || me !== undefined} />{view}</>;
 }

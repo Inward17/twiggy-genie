@@ -64,7 +64,7 @@ export function Restaurants({ shown, diet }: { shown: boolean; diet: string }) {
   return (
     <section aria-labelledby="near">
       <h2 id="near" className="text-2xl font-semibold">{f.cuisine ? `${f.cuisine} near you` : "Restaurants near you"}</h2>
-      <div className="swipe sticky -top-[17px] z-10 sm:-top-[25px] bg-page py-3 lg:flex-wrap" role="group" aria-label="Filters">
+      <div className="swipe sticky -top-px z-10 bg-page py-3 lg:flex-wrap" role="group" aria-label="Filters">
         <button type="button" className="chip" aria-haspopup="dialog" onClick={() => sheet.current?.showModal()}>
           <Sliders />Filters{on > 0 && <span className="rounded-full bg-brand px-2 text-sm text-on-brand">{on}<span className="sr-only"> in use</span></span>}
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M1.5 3.5h9L6 9Z" fill="currentColor" /></svg>
@@ -76,17 +76,19 @@ export function Restaurants({ shown, diet }: { shown: boolean; diet: string }) {
       {error && <p role="alert" className="note">{error}</p>}
       {!all && !error && <RestaurantBones />}
       {all && list.length === 0 && <div className="space-y-3 py-4"><p className="text-muted">{on ? "No restaurant matches these filters." : "No restaurant here has dishes that fit your profile right now."}</p>{on > 0 && <button className="btn-quiet" onClick={() => setF(NONE)}>Clear filters</button>}</div>}
-      <ul className="mt-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
         {list.map((r) => {
+          const lead = r.matching_dishes[0];
           const dishes = [...new Set(r.matching_dishes.map(baseName))].slice(0, 3);
           return (
             <li key={r.restaurant_id}>
-              <Link href={`/?r=${r.restaurant_id}`} className={`panel block h-full overflow-hidden transition-colors hover:border-accent active:bg-sunk ${r.is_open ? "" : "opacity-60"}`}>
-                <span className="flex h-28 items-center justify-center bg-accent-soft">{dishes.map((d, i) => <span key={d} className={i ? "-ml-5" : ""}><DishArt name={d} size={84} /></span>)}</span>
-                <span className="block space-y-0.5 p-4">
+              <Link href={`/?r=${r.restaurant_id}`} className={`panel flex h-full overflow-hidden sm:block transition-colors hover:border-accent active:bg-sunk ${r.is_open ? "" : "opacity-60"}`}>
+                <span className="flex w-28 shrink-0 items-center justify-center bg-accent-soft sm:h-32 sm:w-auto">{dishes.map((d, i) => <span key={d} className={i ? "-ml-4 hidden sm:block" : "relative z-1"}><DishArt name={d} size={i ? 68 : 96} /></span>)}</span>
+                <span className="block min-w-0 flex-1 space-y-0.5 p-3 sm:p-4">
                   <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-lg font-semibold">{r.name}</span><Rating value={r.rating} /></span>
                   <span className="block text-sm">{r.cuisine}, <span aria-label={`price level ${r.price_band}`}>{"₹".repeat(r.price_band)}</span>, {r.is_open ? `${r.fastest_eta_minutes} min` : "closed now"}</span>
-                  <span className="block truncate text-sm text-muted">{dishes.join(", ")}</span>
+                  {lead && <span className="flex justify-between gap-2 text-sm"><span className="truncate">{lead.name}</span><span className="font-semibold tabular-nums">{rupees(lead.price)}</span></span>}
+                  {dishes.length > 1 && <span className="block truncate text-sm text-muted">Also {dishes.slice(1).join(", ")}</span>}
                 </span>
               </Link>
             </li>

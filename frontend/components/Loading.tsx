@@ -45,11 +45,11 @@ export const IdeaBones = () => times(3, (i) => <Bone key={i} className="h-11 w-4
 
 export function RestaurantBones() {
   return (
-    <Bones label="Finding restaurants near you" className="mt-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <Bones label="Finding restaurants near you" className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
       {times(6, (i) => (
-        <div key={i} className="panel overflow-hidden">
-          <Bone className="h-28 rounded-none" />
-          <div className="space-y-2 p-4"><Bone className="h-6 w-2/5" /><Bone className="h-4 w-3/5" /><Bone className="h-4 w-4/5" /></div>
+        <div key={i} className="panel flex overflow-hidden sm:block">
+          <Bone className="h-[118px] w-28 shrink-0 rounded-none sm:h-32 sm:w-auto" />
+          <div className="flex-1 space-y-2 p-3 sm:p-4"><Bone className="h-6 w-2/5" /><Bone className="h-4 w-3/5" /><Bone className="h-4 w-4/5" /></div>
         </div>
       ))}
     </Bones>
@@ -110,12 +110,16 @@ export function HomeBones() {
   return (
     <Bones label="Loading Twiggy" className="flex h-dvh flex-col overflow-hidden">
       <div className="safe-top flex items-center gap-3 border-b border-line px-4 pb-2 sm:px-6"><Bone className="size-9 rounded-xl" /><div className="space-y-1"><Bone className="h-4 w-20" /><Bone className="h-5 w-40" /></div></div>
-      <div className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 sm:px-6 sm:pt-6">
-        <Bone className="h-8 w-4/5 max-w-md" /><Bone className="mt-3 h-14 rounded-full" />
-        <div className="mt-3 flex gap-2 overflow-hidden"><IdeaBones /></div>
-        <Bone className="mt-6 h-7 w-56" />
+      <div className="bg-brand px-4 py-5 sm:px-6 sm:pt-8 sm:pb-7 dark:bg-sunk">
+        <div className="mx-auto w-full max-w-5xl opacity-60">
+          <Bone className="h-[72px] w-4/5 max-w-lg sm:h-12 lg:h-15" /><Bone className="mt-4 h-14 rounded-full" />
+          <div className="mt-3 flex gap-2 overflow-hidden"><IdeaBones /></div>
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 sm:px-6">
+        <Bone className="h-7 w-56" />
         <div className="flex gap-2 overflow-hidden py-3">{times(4, (i) => <Bone key={i} className="h-11 w-24 shrink-0 rounded-xl" />)}</div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{times(3, (i) => <Bone key={i} className="h-52 rounded-2xl" />)}</div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{times(6, (i) => <Bone key={i} className="h-[120px] rounded-2xl sm:h-60" />)}</div>
       </div>
     </Bones>
   );

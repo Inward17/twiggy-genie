@@ -20,7 +20,7 @@ export type Dish = {
 };
 export type Restaurant = {
   restaurant_id: string; name: string; cuisine: string; rating: number; is_open: boolean; price_band: number; travel_minutes: number;
-  fastest_eta_minutes: number; matching_dishes: { name: string }[];
+  fastest_eta_minutes: number; matching_dishes: { name: string; price: number }[];
 };
 export type Menu = { restaurant: Restaurant; can_order: boolean; cannot_order_reason: string | null; dishes: Dish[]; times_ordered: Record<string, number> };
 export type SavedChat = { conversation_id: string; title: string; updated_at: string };

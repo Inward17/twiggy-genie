@@ -94,6 +94,21 @@ h1, h2, h3 {
   .panel { @apply rounded-2xl border border-line bg-card; }
   .note { @apply rounded-xl bg-amber-soft px-3.5 py-2.5 text-sm text-amber; }
 }
+/* The landing page plate. It turns into place as it scrolls into view; without scroll timelines it simply sits there. */
+@property --spin { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+.thali { position: relative; container-type: inline-size; box-shadow: 0 2rem 4rem -1.5rem rgb(42 18 48 / 0.5); }
+.thali::before { content: ""; position: absolute; inset: 1.6cqw; border: 1px solid currentColor; border-radius: 50%; opacity: 0.25; }
+.thali li {
+  position: absolute; top: calc(47.5% - 8cqw); left: calc(50% - 12cqw); width: 24cqw;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  transform-origin: 50% 8cqw;
+  transform: rotate(calc(var(--a) + var(--spin))) translateY(-33cqw) rotate(calc(-1 * (var(--a) + var(--spin))));
+}
+@supports (animation-timeline: view()) {
+  .thali ul { animation: turn linear both; animation-timeline: view(); animation-range: entry 0% contain 0%; }
+}
+@keyframes turn { from { --spin: -100deg; } }
+::selection { background: var(--brand); color: var(--on-brand); }
 [data-opened] .splash { display: none; } /* outside the layers, so it beats the utility classes */
 @keyframes bone { from { opacity: 0.55; } to { opacity: 1; } }
 @keyframes appear { from { opacity: 0; } }

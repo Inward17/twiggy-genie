@@ -2,129 +2,132 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { rupees } from "@/lib/api";
-import { Brand, ThemeToggle } from "./Chrome";
+import { Brand, Send, ThemeToggle } from "./Chrome";
 import { DishArt } from "./DishArt";
 
-// Real rows from the dataset: Sweet Corner 85, Bengaluru.
-const MENU: [name: string, price: number, avoid: string[]][] = [
-  ["Masala Dosa", 272, []], ["Lemon Rice", 272, ["Peanuts"]], ["Rava Upma", 272, ["Gluten", "Tree nuts"]],
-  ["Medu Vada", 272, []], ["Chettinad Chicken", 341, ["Meat"]], ["Idli Sambar", 272, []],
+// Real dishes, with the allergens the dataset gives them.
+const DISHES: [name: string, has: string[]][] = [
+  ["Masala Dosa", []], ["Vada Pav", ["Peanuts", "Gluten"]], ["Prawn Curry", ["Shellfish", "Meat and fish"]], ["Gulab Jamun", ["Dairy", "Gluten"]],
+  ["Idli Sambar", []], ["Lemon Rice", ["Peanuts"]], ["Mutton Biryani", ["Meat and fish"]], ["Dal Makhani", ["Dairy"]],
 ];
-const RULES = ["Peanuts", "Tree nuts", "Gluten", "Meat"];
+const RULES = ["Peanuts", "Gluten", "Dairy", "Shellfish", "Meat and fish"];
 
 const SAYINGS: [said: string, lang: string, then: string][] = [
-  ["Something spicy under ₹300, no dairy", "en", "Offers two or three dishes that fit. Nothing goes in your cart until you choose."],
-  ["Ek masala dosa mangwa do, moongfali mat dalna", "hi-Latn", "Finds a dosa without peanuts and answers in Hinglish."],
-  ["मसाला डोसा मंगा दो", "hi", "Understands Hindi too, typed or spoken."],
-  ["Make it two", "en", "Changes the cart and shows you the new total before ordering."],
+  ["Something spicy under ₹300, no dairy", "en", "Genie offers two or three that fit. Nothing goes in your cart until you choose."],
+  ["Ek masala dosa mangwa do, moongfali mat dalna", "hi-Latn", "It finds a dosa without peanuts and answers in Hinglish."],
+  ["मसाला डोसा मंगा दो", "hi", "Hindi works too, typed or spoken."],
+  ["Make it two", "en", "The cart changes and you see the new total before ordering."],
 ];
 
-const Start = ({ className }: { className: string }) => <Link href="/?start=signup" className={className}>Create an account</Link>;
+const LINK = "inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
 
-function Menu() {
+/** One big plate seen from above. Tapping something you avoid takes those dishes off it. */
+function Thali() {
   const [avoid, setAvoid] = useState(["Peanuts"]);
+  const left = DISHES.filter(([, has]) => !has.some((h) => avoid.includes(h))).length;
   return (
-    <div className="panel p-4 sm:p-6">
-      <p id="avoid" className="font-semibold">I avoid</p>
-      <div role="group" aria-labelledby="avoid" className="mt-2 flex flex-wrap gap-2">
+    <section aria-labelledby="avoid" className="px-4 pt-12 pb-16 sm:pt-16 lg:pb-24">
+      <h2 id="avoid" className="text-center text-2xl font-semibold sm:text-3xl">What should we leave out?</h2>
+      <div className="mx-auto mt-4 flex max-w-xl flex-wrap justify-center gap-2">
         {RULES.map((r) => (
-          <button key={r} type="button" className="chip" aria-pressed={avoid.includes(r)} onClick={() => setAvoid((a) => (a.includes(r) ? a.filter((x) => x !== r) : [...a, r]))}>{r}</button>
+          <button key={r} type="button" aria-pressed={avoid.includes(r)} onClick={() => setAvoid((a) => (a.includes(r) ? a.filter((x) => x !== r) : [...a, r]))}
+            className="chip border-transparent text-ink aria-pressed:border-transparent aria-pressed:bg-bubble aria-pressed:text-on-bubble dark:aria-pressed:bg-brand dark:aria-pressed:text-on-brand">{r}</button>
         ))}
       </div>
-      <ul className="mt-4 divide-y divide-line">
-        {MENU.map(([name, price, has]) => {
-          const hit = has.filter((h) => avoid.includes(h));
-          return (
-            <li key={name} className="flex items-center gap-3 py-2.5">
-              <span className={`transition-opacity ${hit.length ? "opacity-35 grayscale" : ""}`}><DishArt name={name} size={44} /></span>
-              <span className="min-w-0 flex-1">
-                <span className={`block font-medium ${hit.length ? "text-muted line-through" : ""}`}>{name}</span>
-                {hit.length > 0 && <span className="block text-sm text-chilli">{hit[0] === "Meat" ? "Not vegetarian" : `Contains ${hit.join(" and ").toLowerCase()}`}</span>}
-              </span>
-              <span className={`tabular-nums ${hit.length ? "text-muted" : "font-semibold"}`}>{rupees(price)}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+      <div className="thali mx-auto mt-8 aspect-square w-full max-w-3xl rounded-full bg-bubble text-on-bubble">
+        <p role="status" className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
+          <span className="font-display text-[13cqw] leading-none font-semibold text-brand tabular-nums">{left}</span>
+          <span className="text-sm sm:text-lg">{left === DISHES.length ? "all fine for you" : `of ${DISHES.length} left for you`}</span>
+        </p>
+        <ul>
+          {DISHES.map(([name, has], i) => {
+            const why = has.filter((h) => avoid.includes(h));
+            return (
+              <li key={name} style={{ "--a": `${(i * 360) / DISHES.length}deg` } as React.CSSProperties}>
+                <span className={`block size-[16cqw] transition-[scale,opacity,filter] duration-300 origin-bottom [&>svg]:size-full ${why.length ? "scale-60 opacity-40 grayscale" : ""}`}><DishArt name={name} /></span>
+                <span className={`mt-1 text-xs leading-tight font-medium sm:text-base ${why.length ? "line-through opacity-75" : ""}`}>{name}</span>
+                {why.length > 0 && <span className="sr-only">, left out: {why.join(", ").toLowerCase()}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <p className="mx-auto mt-8 max-w-xl text-center text-lg text-balance">Set it once in your profile. Twiggy then refuses those dishes everywhere: on the menu, in chat and in group orders.</p>
+    </section>
   );
 }
 
-/** What a visitor who is not signed in sees at "/". */
-export function Landing() {
-  const link = "inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
+/** What a visitor who is not signed in sees at "/". `onAsk` keeps their message for after they sign up. */
+export function Landing({ onAsk }: { onAsk: (text: string) => void }) {
   return (
     <>
-      <div className="bg-brand text-on-brand dark:bg-sunk dark:text-ink">
+      <main>
+      <div className="overflow-hidden bg-brand text-on-brand dark:bg-sunk dark:text-ink">
         <header className="safe-top mx-auto flex max-w-6xl items-center justify-between px-4 pb-2 sm:px-6">
           <Brand />
-          <div className="flex items-center gap-3"><Link href="/?start=login" className={link}>Log in</Link><ThemeToggle /></div>
+          <div className="flex items-center gap-3"><Link href="/?start=login" className={LINK}>Log in</Link><ThemeToggle /></div>
         </header>
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-8 pb-14 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pt-14 lg:pb-20">
-          <div>
-            <h1 className="text-5xl font-semibold tracking-tight text-balance sm:text-6xl">Tell Genie what you feel like eating</h1>
-            <p className="mt-4 max-w-md text-lg">It finds the dish, leaves out what you can&apos;t eat, and orders only after you say yes.</p>
-            <Start className="mt-6 inline-flex min-h-12 items-center rounded-xl bg-bubble px-6 text-lg font-semibold text-on-bubble transition-opacity hover:opacity-90 dark:bg-brand dark:text-on-brand" />
-          </div>
-          <figure className="rounded-3xl bg-page p-4 text-ink sm:p-5">
-            <figcaption className="sr-only">An example conversation with Genie</figcaption>
-            <div className="space-y-3">
-              <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-on-bubble">Add a masala dosa under ₹300. I can&apos;t have peanuts.</p>
-              <p>Added one from Sweet Corner 85. No peanuts in it. Shall I place the order?</p>
-              <div className="rounded-2xl border border-line bg-card p-4">
-                <div className="flex items-center gap-3"><DishArt name="Masala Dosa" size={52} /><div className="min-w-0 flex-1"><p className="font-semibold">Masala Dosa (Large)</p><p className="text-sm text-muted">Sweet Corner 85, about 19 min</p></div></div>
-                <p className="mt-3 flex justify-between border-t border-dashed border-line pt-3 text-lg font-semibold"><span>Total</span><span className="tabular-nums">₹272</span></p>
-              </div>
-              <p className="ml-auto w-fit rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-on-bubble">yes</p>
-              <p className="flex items-center gap-2 font-medium text-done"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 13l5 5 9-11" /></svg>Order placed</p>
-            </div>
-          </figure>
+        <section className="px-4 pt-10 sm:pt-14">
+          <h1 className="mx-auto max-w-5xl text-center text-[clamp(3rem,8.5vw,6rem)] leading-none font-semibold tracking-tight text-balance">Tell Genie what you feel like eating</h1>
+          <form className="mx-auto mt-8 flex max-w-xl items-center gap-2 rounded-2xl bg-card p-2 text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-current"
+            onSubmit={(e) => { e.preventDefault(); onAsk(String(new FormData(e.currentTarget).get("ask")).trim()); }}>
+            <label htmlFor="ask" className="sr-only">What would you like to eat?</label>
+            <input id="ask" name="ask" maxLength={600} autoComplete="off" placeholder="Masala dosa under ₹300" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-lg outline-none placeholder:text-muted" />
+            <button className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-bubble px-4 font-semibold text-on-bubble transition-opacity hover:opacity-90 dark:bg-brand dark:text-on-brand">Ask<span className="max-sm:sr-only"> Genie</span><Send /></button>
+          </form>
+          <p className="mt-3 text-center">You&apos;ll make a free account first. Your message will be waiting.</p>
         </section>
+        <Thali />
       </div>
 
-      <main>
-        <section className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-16 lg:py-24">
-          <div>
-            <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Menus that know what you can&apos;t eat</h2>
-            <p className="mt-3 max-w-md text-lg text-muted">Set your diet and allergies once. Twiggy then refuses any dish that breaks them, whether you tap it, ask Genie for it, or a friend adds it to your group order.</p>
-            <p className="mt-3 font-medium">Try it on this menu.</p>
+        <section className="mx-auto max-w-4xl px-4 py-20 sm:px-6 lg:py-32">
+          <h2 className="text-4xl font-semibold tracking-tight text-balance sm:text-6xl">Nothing is ordered until you say yes</h2>
+          <div className="mt-12 space-y-8 text-2xl sm:text-3xl">
+            <p className="ml-auto max-w-2xl text-right text-balance font-display font-medium text-accent">Add a masala dosa under ₹300. I can&apos;t have peanuts.</p>
+            <div className="max-w-md">
+              <p className="text-lg">Added one with no peanuts. Shall I place the order?</p>
+              <div className="mt-3 rounded-2xl border border-line bg-card p-5 text-base">
+                <div className="flex items-center gap-4"><DishArt name="Masala Dosa" size={72} /><div className="min-w-0 flex-1"><p className="text-lg font-semibold">Masala Dosa (Large)</p><p className="text-muted">Sweet Corner 85, about 19 min</p></div></div>
+                <p className="mt-4 flex justify-between border-t border-dashed border-line pt-4 text-xl font-semibold"><span>Total</span><span className="tabular-nums">₹272</span></p>
+              </div>
+            </div>
+            <p className="text-right font-display text-5xl font-semibold text-accent sm:text-7xl">Yes</p>
+            <p className="font-display font-medium text-done">Order placed.</p>
           </div>
-          <Menu />
         </section>
 
         <section className="border-y border-line bg-sunk">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Say it the way you would say it</h2>
-            <dl className="mt-8 divide-y divide-line">
+          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-28">
+            <h2 className="text-lg font-semibold">Say it the way you would say it</h2>
+            <dl className="mt-4 divide-y divide-line">
               {SAYINGS.map(([said, lang, then]) => (
-                <div key={said} className="grid gap-1 py-5 lg:grid-cols-[1.2fr_1fr] lg:items-baseline lg:gap-16">
-                  <dt lang={lang} className="font-display text-xl font-medium text-accent sm:text-2xl">{said}</dt>
-                  <dd className="text-muted">{then}</dd>
+                <div key={said} className="py-7">
+                  <dt lang={lang} className="font-display text-3xl leading-tight font-medium text-balance text-accent sm:text-5xl">{said}</dt>
+                  <dd className="mt-2 text-lg text-muted">{then}</dd>
                 </div>
               ))}
             </dl>
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-24">
+        <section className="mx-auto grid max-w-6xl gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:gap-20 lg:py-28">
           <div>
-            <h2 className="text-3xl font-semibold tracking-tight">Ordering with friends?</h2>
-            <p className="mt-3 max-w-md text-lg text-muted">Send them a link. They add their own dishes without an account, each checked against their diet and yours. Only you can place the order.</p>
+            <h2 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">Ordering with friends? Send one link.</h2>
+            <p className="mt-4 max-w-lg text-lg text-muted">They add their own dishes without an account, each checked against their diet and yours. Only you can place the order.</p>
           </div>
-          <div>
-            <h2 className="text-3xl font-semibold tracking-tight">Already use Claude or Cursor?</h2>
-            <p className="mt-3 max-w-md text-lg text-muted">Order from there. Twiggy is an MCP server, so your assistant gets the same menus and the same safety rules.</p>
-            <a className={`${link} mt-2 text-accent`} href="https://github.com/Inward17/twiggy-genie#connect-an-mcp-client">How to connect it</a>
+          <div className="lg:pt-3">
+            <h2 className="text-2xl font-semibold tracking-tight">Already use Claude or Cursor?</h2>
+            <p className="mt-2 text-lg text-muted">Order from there. Twiggy is an MCP server, so your assistant gets the same menus and the same rules.</p>
+            <a className={`${LINK} mt-1 text-accent`} href="https://github.com/Inward17/twiggy-genie#connect-an-mcp-client">How to connect it</a>
           </div>
         </section>
       </main>
 
       <footer className="bg-bubble text-on-bubble">
-        <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 pt-14 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-6">
-          <h2 className="text-4xl font-semibold tracking-tight">Hungry?</h2>
-          <Start className="btn-main text-lg" />
-          <p className="max-w-xl text-sm opacity-85">Twiggy is a demo with 120 sample restaurants in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. No real food is delivered and no money is taken.</p>
+        <div className="mx-auto max-w-6xl px-4 pt-20 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-6">
+          <h2 className="text-[clamp(4rem,14vw,6rem)] leading-none font-semibold tracking-tight">Hungry?</h2>
+          <Link href="/?start=signup" className="btn-main mt-6 min-h-12 text-lg">Create an account</Link>
+          <p className="mt-16 max-w-xl text-sm opacity-85">Twiggy is a demo with 120 sample restaurants in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. No real food is delivered and no money is taken.</p>
         </div>
       </footer>
     </>
