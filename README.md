@@ -21,6 +21,25 @@ They are separate modules that deploy together. Genie connects to `/mcp` over HT
 
 How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md)
 
+## Feature status
+
+| Feature | Status |
+|---|---|
+| M1 Accounts and profile: address, diet, allergens, budget | Done |
+| M2 Commerce API: filters, delivery estimate, carts, order lifecycle, closed restaurants | Done |
+| M3 MCP server: typed tools, a token per user, confirmation id | Done |
+| M4 Genie: multi-turn edits, one clarifying question, preview before every order | Done |
+| M5 Guardrails in code: allergens, diet, ₹2,000 check, hostile restaurant text | Done |
+| M6 Evals: all 40 sample intents and 16 more, [results below](#results) | Done |
+| G1 Streaming replies with a tool trace | Done |
+| G2 "My usual" from past orders | Done |
+| G3 Live order tracking in the chat | Done |
+| Bonus: Hinglish, group orders, ideas by time of day | Done |
+| Bonus: voice in and out | Done, in browsers that support speech |
+| Limits per user | Done |
+| Emailed code at sign-up | Built. On only where `SMTP_USER` and `SMTP_PASSWORD` are set |
+| Real payments and restaurants | Not included. Orders are simulated |
+
 ## Get a test token
 
 ```bash

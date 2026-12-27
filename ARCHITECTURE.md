@@ -20,6 +20,25 @@ Claude, Cursor, Inspector ──────────────────
 | `genie.py` | Agent loop and the confirmation gate |
 | `groups.py`, `suggest.py`, `auth.py`, `db.py` | Group links, time-of-day ideas, users and tokens, database |
 
+## Data model
+
+Restaurants and dishes are read-only, so they are loaded from the dataset into memory. Everything that changes is in Postgres ([`schema.sql`](backend/schema.sql)):
+
+| Table | Holds | Belongs to |
+|---|---|---|
+| `users` | Email, password hash, address and location, diet, allergens, budget | |
+| `tokens` | Hash, kind (`session`, `mcp` or `eval`) and expiry | a user |
+| `email_codes` | Hash of the sign-up code, expiry, tries | a user |
+| `carts` | Restaurant, version, and rules stated in chat | a user, one each |
+| `cart_items` | Dish and quantity | a cart, and a guest if a guest added it |
+| `confirmations` | One-time id, cart version, total, address, expiry, and the order it became | a user |
+| `orders` | Items and prices as they were when ordered, total, address, time placed | a user |
+| `conversations` | Messages, tool trace and the preview waiting for a yes | a user |
+| `group_sessions`, `group_members` | Link hash and expiry; each guest's name, diet and allergens | the host |
+| `rate_limits` | Counters | |
+
+Deleting a user deletes everything that belongs to them. Changing a cart raises its version, which is what makes an old confirmation id stop working.
+
 ## Why the confirmation id lives in code
 
 A model can be talked into anything a prompt can say, so a prompt rule such as "always ask first" is a request, not a guarantee.
@@ -73,6 +92,18 @@ Eight restaurant descriptions in the dataset contain instructions aimed at assis
 Passwords use Argon2. Only hashes of tokens are stored. The user always comes from the token; no tool or route accepts a user id. Rate limits are counted in Postgres because serverless instances do not share memory. Each user gets 120 API requests and 120 MCP tool calls a minute, and 20 Genie messages a minute, 200 a day. The MCP server is stateless, so any instance can answer any request.
 
 When SMTP is configured, sign-up emails a 6-digit code and no session exists until it is entered. A code lasts 10 minutes and allows 5 tries. Entering it needs the password as well, so the owner of an inbox cannot activate an account whose password someone else chose.
+
+## Trade-offs
+
+| Choice | Gain | Cost |
+|---|---|---|
+| Our own agent loop instead of a framework | Code decides which tools the model gets on each turn, in one readable file | We maintain retries and model fallback ourselves |
+| Genie reaches its tools through `/mcp` over HTTP | Genie and outside assistants are held to exactly the same rules | An extra network hop for every tool call |
+| Dataset in memory | Fast search with no catalogue tables | A menu change needs a deploy |
+| Status worked out from the time placed | No worker or queue to keep running | Real restaurants would need stored status events |
+| Restaurant descriptions never shown | Hidden instructions cannot get through, however they are worded | A useful description would be lost too |
+| Yes, no, allergies and limits read by code | They hold even if the model misses them | New phrases have to be added to word lists |
+| Rate limits counted in Postgres | No second service to run | A write per request, and a short burst can pass where one minute meets the next |
 
 ## Known limits
 
