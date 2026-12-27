@@ -32,7 +32,7 @@ export function AuthForm({ onDone }: { onDone: (me: Me) => void }) {
     <TopBar />
     <main className="mx-auto max-w-lg px-4 pt-6 pb-12">
       <div className="mb-4 flex -space-x-3">{["Masala Dosa", "Veg Dum Biryani", "Paneer Butter Masala", "Gulab Jamun"].map((d) => <DishArt key={d} name={d} size={64} />)}</div>
-      <h1 className="text-4xl font-bold tracking-tight text-balance">Tell Genie what you feel like eating</h1>
+      <h1 className="text-4xl font-semibold tracking-tight text-balance">Tell Genie what you feel like eating</h1>
       <p className="mt-2 text-muted">It finds the dish, checks it against your diet and allergies, and orders only after you say yes.</p>
       <button className="mt-3 min-h-10 font-semibold text-accent underline underline-offset-4" onClick={() => { setMode(signup ? "login" : "signup"); setError(""); }}>
         {signup ? "I already have an account" : "Create a new account"}

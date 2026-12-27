@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AuthForm } from "@/components/AuthForm";
 import { Chat } from "@/components/Chat";
+import { HomeBones, Splash } from "@/components/Loading";
 import { api, ApiError, type Me } from "@/lib/api";
 
 export default function Home() {
@@ -12,7 +13,12 @@ export default function Home() {
     api<Me>("/me").then(setMe).catch((e) => (e instanceof ApiError && e.status === 401 ? setMe(null) : setError(true)));
   }, []);
 
-  if (error) return <p role="alert" className="p-8 text-center">Twiggy cannot be reached right now. Please refresh in a moment.</p>;
-  if (me === undefined) return <p className="p-8 text-center text-muted">Loading…</p>;
-  return me ? <Chat me={me} onLogout={() => setMe(null)} /> : <AuthForm onDone={setMe} />;
+  return (
+    <>
+      <Splash ready={error || me !== undefined} />
+      {error ? (
+        <div className="space-y-4 p-8 text-center"><p role="alert">Twiggy cannot be reached right now.</p><button className="btn-main" onClick={() => location.reload()}>Try again</button></div>
+      ) : me === undefined ? <HomeBones /> : me ? <Chat me={me} onLogout={() => setMe(null)} /> : <AuthForm onDone={setMe} />}
+    </>
+  );
 }

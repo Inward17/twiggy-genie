@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { DietFields, VegMark } from "@/components/bits";
 import { TopBar } from "@/components/Chrome";
+import { PageBones } from "@/components/Loading";
 import { DishArt } from "@/components/DishArt";
 import { api, ApiError, rupees } from "@/lib/api";
 
@@ -51,12 +52,12 @@ export default function GroupPage() {
   }
 
   if (closed) return <p className="p-8 text-center">This group order has ended. Ask your friend for a new link.</p>;
-  if (token === undefined) return <p className="p-8 text-center text-muted">Loading…</p>;
+  if (token === undefined) return <PageBones label="Opening the group order" />;
   if (!token) return (
     <>
     <TopBar />
     <main className="mx-auto max-w-lg px-4 pt-6 pb-12">
-      <h1 className="text-3xl font-bold tracking-tight">Join the group order</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Join the group order</h1>
       <p className="mt-2 text-muted">Pick your dishes. Your friend pays and places the order.</p>
       <form onSubmit={join} className="panel mt-6 space-y-4 p-5">
         <div><label className="label" htmlFor="name">Your name</label><input id="name" className="field" required maxLength={24} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
@@ -67,13 +68,13 @@ export default function GroupPage() {
     </main>
     </>
   );
-  if (!view) return <p className="p-8 text-center text-muted">{error || "Loading the menu…"}</p>;
+  if (!view) return error ? <p role="alert" className="p-8 text-center">{error}</p> : <PageBones label="Loading the menu" />;
   const [ok, hidden] = [view.dishes.filter((d) => d.allowed), view.dishes.filter((d) => !d.allowed).length];
   return (
     <>
     <TopBar />
     <main className="mx-auto max-w-2xl px-4 pt-4 pb-12">
-      <h1 className="text-3xl font-bold tracking-tight">{view.restaurant ?? "Waiting for a restaurant"}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{view.restaurant ?? "Waiting for a restaurant"}</h1>
       <p className="mt-1 text-muted">{view.restaurant ? `Hi ${view.name}. Your dishes come to ${rupees(view.my_total)}.` : `Hi ${view.name}. Your friend needs to add a dish first. This page updates by itself.`}</p>
       {error && <p role="alert" className="mt-3 text-sm font-medium text-chilli">{error}</p>}
       <ul className="mt-5 divide-y divide-line">

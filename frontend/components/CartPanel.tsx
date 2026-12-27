@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Cart, type Group, rupees } from "@/lib/api";
 import { VegMark } from "./bits";
 import { DishArt } from "./DishArt";
+import { CartBones } from "./Loading";
 
 export function CartPanel({ cart, onCart, busy, onPreview }: { cart: Cart | null; onCart: (c: Cart) => void; busy: boolean; onPreview: () => void }) {
   const [error, setError] = useState("");
@@ -17,11 +18,11 @@ export function CartPanel({ cart, onCart, busy, onPreview }: { cart: Cart | null
     }
   }
 
-  if (!cart) return <p className="text-sm text-muted">Loading your cart…</p>;
+  if (!cart) return <CartBones />;
   return (
     <div className="space-y-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-2xl font-bold">Your cart</h2>
+        <h2 className="text-2xl font-semibold">Your cart</h2>
         {cart.eta_minutes && <span className="text-sm text-muted">about {cart.eta_minutes} min</span>}
       </div>
       {cart.items.length === 0 ? (
@@ -41,16 +42,16 @@ export function CartPanel({ cart, onCart, busy, onPreview }: { cart: Cart | null
                   <button className="min-h-8 rounded px-2 text-xs font-semibold text-chilli" disabled={busy} onClick={() => setQuantity(i.dish_id, 0, i.added_by_guest!)} aria-label={`Remove ${i.name}`}>Remove</button>
                 ) : (
                   <div className="flex items-center rounded-xl border border-line">
-                    <button className="size-9" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity - 1)} aria-label={`One less ${i.name}`}>−</button>
+                    <button className="size-11" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity - 1)} aria-label={`One less ${i.name}`}>−</button>
                     <span className="min-w-5 text-center tabular-nums">{i.quantity}</span>
-                    <button className="size-9" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}>+</button>
+                    <button className="size-11" disabled={busy} onClick={() => setQuantity(i.dish_id, i.quantity + 1)} aria-label={`One more ${i.name}`}>+</button>
                   </div>
                 )}
                 <span className="w-14 text-right tabular-nums">{rupees(i.line_total)}</span>
               </li>
             ))}
           </ul>
-          <div className="flex justify-between border-t border-dashed border-line pt-3 text-lg font-bold"><span>Total</span><span className="tabular-nums">{rupees(cart.total)}</span></div>
+          <div className="flex justify-between border-t border-dashed border-line pt-3 text-lg font-semibold"><span>Total</span><span className="tabular-nums">{rupees(cart.total)}</span></div>
           <p className="text-xs text-muted">No extra fees or taxes.</p>
         </>
       )}

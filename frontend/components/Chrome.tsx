@@ -29,10 +29,15 @@ export function ThemeToggle() {
   );
 }
 
+/** The bowl. Its steam draws itself in when it appears. */
+export const Mark = ({ size }: { size: number }) => (
+  <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="11" fill="var(--brand)" /><path d="M8 21h24a12 12 0 0 1-24 0Z" fill="var(--on-brand)" /><path className={size > 40 ? "steam" : undefined} pathLength={1} d="M20 17c-5-3 4-5 0-9" fill="none" stroke="var(--on-brand)" strokeWidth="3" strokeLinecap="round" /></svg>
+);
+
 export function Brand({ name = true }: { name?: boolean }) {
   return (
-    <Link href="/" aria-label="Twiggy home" className="flex shrink-0 items-center gap-2.5 font-display text-2xl font-bold tracking-tight">
-      <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="11" fill="var(--brand)" /><path d="M8 21h24a12 12 0 0 1-24 0Z" fill="#2a1230" /><path d="M20 17c-5-3 4-5 0-9" fill="none" stroke="#2a1230" strokeWidth="3" strokeLinecap="round" /></svg>
+    <Link href="/" aria-label="Twiggy home" className="flex shrink-0 items-center gap-2.5 font-display text-2xl font-semibold tracking-tight">
+      <Mark size={36} />
       {name && <span>Twiggy</span>}
     </Link>
   );
@@ -45,7 +50,7 @@ export function Tabs({ active, count = 0, chat }: { active: string; count?: numb
   return (
     <nav aria-label="Main" className="sticky bottom-0 z-20 grid shrink-0 grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
       {TABS.map(([key, href, label, Icon]) => (
-        <Link key={key} href={key === "chat" && chat ? `/?id=${chat}` : href} aria-current={active === key ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center text-xs font-semibold ${active === key ? "text-accent" : "text-muted"}`}>
+        <Link key={key} href={key === "chat" && chat ? `/?id=${chat}` : href} aria-current={active === key ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center text-xs font-medium transition-colors active:bg-accent-soft ${active === key ? "text-accent" : "text-muted"}`}>
           <Icon />{label}
           {key === "cart" && count > 0 && <span className="absolute top-1 left-1/2 ml-1.5 min-w-5 rounded-full bg-brand px-1 text-center text-on-brand"><span className="sr-only">items: </span>{count}</span>}
         </Link>
@@ -55,5 +60,5 @@ export function Tabs({ active, count = 0, chat }: { active: string; count?: numb
 }
 
 export function TopBar({ children }: { children?: React.ReactNode }) {
-  return <header className="mx-auto w-full flex max-w-6xl items-center justify-between px-4 py-3"><Brand /><div className="flex items-center gap-2">{children}<ThemeToggle /></div></header>;
+  return <header className="safe-top mx-auto flex w-full max-w-6xl items-center justify-between px-4 pb-2"><Brand /><div className="flex items-center gap-2">{children}<ThemeToggle /></div></header>;
 }

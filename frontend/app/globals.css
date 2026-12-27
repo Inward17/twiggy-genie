@@ -82,11 +82,23 @@ h1, h2, h3 {
   .btn-icon { @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-sunk disabled:opacity-50; }
   .field { @apply w-full rounded-xl border border-line bg-card px-3.5 py-2.5 text-base; }
   .label { @apply mb-1 block font-semibold; }
-  .chip { @apply inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3.5 font-semibold whitespace-nowrap transition-colors aria-pressed:border-accent aria-pressed:bg-accent-soft; }
+  .chip { @apply inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-line bg-card px-3.5 font-medium whitespace-nowrap transition-colors aria-pressed:border-accent aria-pressed:bg-accent-soft; }
   .swipe { @apply -mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6; }
+  .chip:active, .btn-quiet:active, .btn-icon:active { @apply bg-accent-soft; }
+  .btn-main:active { @apply bg-brand-deep; }
+  .safe-top { padding-top: calc(0.5rem + env(safe-area-inset-top)); }
+  .bone { @apply rounded-lg bg-line; animation: bone 1.4s ease-in-out infinite alternate; }
+  .bones { animation: appear 0.2s 0.15s backwards; }
+  .steam { stroke-dasharray: 1; animation: steam 0.8s ease-out; }
+  .sheet[open] { animation: rise 0.22s ease-out; }
   .panel { @apply rounded-2xl border border-line bg-card; }
   .note { @apply rounded-xl bg-amber-soft px-3.5 py-2.5 text-sm text-amber; }
 }
+[data-opened] .splash { display: none; } /* outside the layers, so it beats the utility classes */
+@keyframes bone { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes steam { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(2rem); } }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }

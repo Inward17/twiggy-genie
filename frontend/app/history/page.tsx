@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Lines } from "@/components/bits";
 import { Tabs, TopBar } from "@/components/Chrome";
+import { ListBones } from "@/components/Loading";
 import { api, ApiError, type Order, rupees, type SavedChat, STATUS } from "@/lib/api";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -18,16 +19,15 @@ export default function History() {
       .catch((e) => { if (e instanceof ApiError && e.status === 401) location.href = "/"; else setError("Your history could not be loaded. Please refresh in a moment."); });
   }, []);
 
-  if (error) return <p role="alert" className="p-8 text-center">{error}</p>;
-  if (!data) return <p className="p-8 text-center text-muted">Loading…</p>;
   return (
     <div className="flex min-h-dvh flex-col">
       <TopBar />
       <main className="mx-auto w-full max-w-2xl flex-1 space-y-10 px-4 pt-4 pb-12">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold tracking-tight">History</h1>
-          <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to home</Link>
+          <h1 className="text-3xl font-semibold tracking-tight">History</h1>
+          <Link href="/" className="hidden min-h-11 items-center font-medium text-accent underline underline-offset-4 lg:flex">Back to home</Link>
         </div>
+        {error ? <p role="alert" className="note">{error}</p> : !data ? <ListBones label="Loading your history" /> : <>
         <section aria-labelledby="orders" className="space-y-3">
           <h2 id="orders" className="text-lg font-semibold">Orders</h2>
           {data.orders.length === 0 && <p className="text-muted">No orders yet. The ones you place will be listed here.</p>}
@@ -57,6 +57,7 @@ export default function History() {
             </ul>
           )}
         </section>
+        </>}
       </main>
       <Tabs active="history" />
     </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Tabs, TopBar } from "@/components/Chrome";
+import { ListBones } from "@/components/Loading";
 import { ProfileFields, type ProfileValues, toBody } from "@/components/bits";
 import { api, type Me } from "@/lib/api";
 
@@ -60,14 +61,20 @@ export default function Settings() {
     location.href = "/";
   }
 
-  if (!profile) return <p className="p-8 text-center text-muted">Loading…</p>;
+  if (!profile) return (
+    <div className="flex min-h-dvh flex-col">
+      <TopBar />
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pt-4 pb-12"><h1 className="mb-6 text-3xl font-semibold tracking-tight">Settings</h1><ListBones label="Loading your settings" /></main>
+      <Tabs active="profile" />
+    </div>
+  );
   return (
     <div className="flex min-h-dvh flex-col">
     <TopBar />
     <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 px-4 pt-4 pb-12">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <Link href="/" className="py-2 text-sm font-semibold text-accent underline underline-offset-4">Back to home</Link>
+        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
+        <Link href="/" className="hidden min-h-11 items-center font-medium text-accent underline underline-offset-4 lg:flex">Back to home</Link>
       </div>
       <form onSubmit={save} className="panel space-y-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Your food profile</h2>
@@ -97,7 +104,7 @@ export default function Settings() {
           ))}
         </ul>
         <dialog ref={dialog} aria-labelledby="revoke-title" aria-describedby="revoke-text" className="panel m-auto w-[calc(100%-2rem)] max-w-md p-6 text-ink backdrop:bg-black/50">
-          <h3 id="revoke-title" className="text-xl font-bold break-words">Revoke “{revoking?.label}”?</h3>
+          <h3 id="revoke-title" className="text-xl font-semibold break-words">Revoke “{revoking?.label}”?</h3>
           <p id="revoke-text" className="mt-2 text-muted">Any app using this token will stop working straight away. You cannot undo this, but you can create a new token.</p>
           {revokeError && <p role="alert" className="mt-3 font-semibold text-chilli">{revokeError}</p>}
           <div className="mt-5 flex flex-wrap justify-end gap-2">

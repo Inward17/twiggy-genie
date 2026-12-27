@@ -9,6 +9,7 @@ import { OrderCard, PreviewCard, Trace } from "./Cards";
 import { CartPanel } from "./CartPanel";
 import { Brand, Mic, Plus, Send, Stop, Tabs, ThemeToggle } from "./Chrome";
 import { DishArt } from "./DishArt";
+import { ChatBones, IdeaBones } from "./Loading";
 import { MenuView, OrderStrip, Restaurants } from "./Storefront";
 
 type Msg = { id: number; role: "user" | "assistant"; text: string; tools?: ToolStep[]; preview?: Preview; again?: boolean; order?: Order; error?: string };
@@ -24,7 +25,7 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [active, setActive] = useState<Order | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
-  const [ideas, setIdeas] = useState<Suggestion[]>([]);
+  const [ideas, setIdeas] = useState<Suggestion[] | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [typed, setTyped] = useState(false); // the message box moves after the first message; keep the cursor in it
@@ -74,7 +75,7 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
     let gone = false;
     setVoice(canListen());
     api<Cart>("/cart").then(setCart).catch(() => {});
-    api<Suggestion[]>("/suggestions").then(setIdeas).catch(() => {});
+    api<Suggestion[]>("/suggestions").then(setIdeas).catch(() => setIdeas([]));
     api<Order[]>("/orders").then((all) => {
       const o = all.find((x) => !finished(x.status));
       if (o && !gone) { setOrder(o); follow(o); }
@@ -177,8 +178,8 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const hour = new Date().getHours();
   const meal = hour < 4 ? "tonight" : hour < 11 ? "this morning" : hour < 16 ? "for lunch" : hour < 19 ? "this evening" : "for dinner";
 
-  const chips = ideas.map((s) => (
-    <button key={s.label} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-sunk py-1 pr-4 pl-1.5 text-left font-semibold transition-colors hover:bg-accent-soft disabled:opacity-50" disabled={busy} onClick={() => send(s.message)}>
+  const chips = !ideas ? <IdeaBones /> : ideas.map((s) => (
+    <button key={s.label} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-sunk py-1 pr-4 pl-1.5 text-left font-medium transition-colors hover:bg-accent-soft active:bg-accent-soft disabled:opacity-50" disabled={busy} onClick={() => send(s.message)}>
       <DishArt name={s.message} size={34} />{s.label}
     </button>
   ));
@@ -205,13 +206,13 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center gap-3 border-b border-line px-4 py-2 sm:px-6">
+      <header className="safe-top flex items-center gap-3 border-b border-line px-4 pb-2 sm:px-6">
         <span className="hidden sm:block"><Brand /></span><span className="sm:hidden"><Brand name={false} /></span>
         <Link href="/settings" className="min-w-0 rounded-xl px-2 leading-tight hover:bg-sunk sm:ml-2">
           <span className="block text-sm text-muted">Deliver to</span><span className="block truncate font-semibold">{me.address || me.city}</span>
         </Link>
         <p className="hidden shrink-0 rounded-lg bg-sunk px-2.5 py-0.5 text-sm text-muted xl:block">{me.diet}{me.allergens.length > 0 && `, no ${me.allergens.join(", ").replaceAll("_", " ")}`}</p>
-        <nav aria-label="Pages" className="ml-auto flex shrink-0 items-center font-semibold lg:gap-2">
+        <nav aria-label="Pages" className="ml-auto flex shrink-0 items-center font-medium lg:gap-2">
           {view === "chat" && !showCart && <button className="flex min-h-11 items-center gap-1 rounded-xl px-2.5 whitespace-nowrap hover:bg-sunk disabled:opacity-50" disabled={busy || (blank && msgs.length === 0)} onClick={newChat}><Plus />New chat</button>}
           {view !== "chat" && <Link className="hidden min-h-11 items-center rounded-xl px-2.5 hover:bg-sunk lg:flex" href="/?chat=new">Chat with Genie</Link>}
           <Link className="hidden min-h-11 items-center rounded-xl px-2.5 hover:bg-sunk lg:flex" href="/history">History</Link>
@@ -226,7 +227,7 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
             <div className="mx-auto w-full max-w-5xl space-y-6">
               {active && !finished(active.status) && <OrderStrip order={active} onCancel={() => cancel(active)} />}
               <section>
-                <h1 className="mb-3 text-[1.75rem] font-bold tracking-tight text-balance sm:text-4xl">What are we eating {meal}?</h1>
+                <h1 className="mb-3 text-[1.75rem] font-semibold tracking-tight text-balance sm:text-4xl">What are we eating {meal}?</h1>
                 {view === "home" && composer}
                 <div className="swipe mt-3 lg:flex-wrap">{chips}</div>
               </section>
@@ -240,17 +241,17 @@ export function Chat({ me, onLogout }: { me: Me; onLogout: () => void }) {
                 <div className="mx-auto w-full max-w-2xl space-y-5" role="log" aria-live="polite" aria-busy={busy}>
                   {msgs.length === 0 && (blank ? (
                     <div className="space-y-4 pt-6">
-                      <h1 className="text-3xl font-bold tracking-tight">Hi, I’m Genie. What do you feel like eating?</h1>
+                      <h1 className="text-3xl font-semibold tracking-tight">What do you feel like eating?</h1>
                       <p className="text-lg text-muted">Name a dish, a budget or a craving. English, Hindi and Hinglish all work.</p>
                       <div className="flex flex-wrap gap-2">{chips}</div>
                     </div>
-                  ) : <p className="animate-pulse text-muted">Opening your chat…</p>)}
+                  ) : <ChatBones />)}
                   {msgs.map((m) => m.role === "user" ? (
                     <p key={m.id} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 whitespace-pre-wrap break-words text-on-bubble">{m.text}</p>
                   ) : (
                     <div key={m.id} className="max-w-[95%] space-y-3">
                       {m.tools && <Trace tools={m.tools} />}
-                      {m.text && <p className="text-[1.0625rem] leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>}
+                      {m.text && <p className="text-lg/7 whitespace-pre-wrap break-words">{m.text}</p>}
                       {!m.text && !m.error && !m.order && <p className="animate-pulse text-muted">Thinking…</p>}
                       {m.preview && !m.order && (
                         <PreviewCard preview={m.preview} active={m.preview === lastPreview && !busy} again={Boolean(m.again)}

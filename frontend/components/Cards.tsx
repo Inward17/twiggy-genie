@@ -33,11 +33,11 @@ export function PreviewCard({ preview, active, again, onConfirm, onCancel }: { p
   return (
     <section aria-label="Order preview" className={`space-y-3 rounded-2xl border bg-card p-4 sm:p-5 ${active ? "border-brand-deep" : "border-line opacity-70"}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-lg font-bold">{cart.restaurant_name}</h3>
+        <h3 className="text-lg font-semibold">{cart.restaurant_name}</h3>
         <span className="shrink-0 text-sm text-muted">{active ? "Not ordered yet" : "Earlier preview"}</span>
       </div>
       <Lines items={cart.items} />
-      <div className="flex justify-between border-t border-dashed border-line pt-3 text-lg font-bold"><span>Total</span><span className="tabular-nums">{rupees(cart.total)}</span></div>
+      <div className="flex justify-between border-t border-dashed border-line pt-3 text-lg font-semibold"><span>Total</span><span className="tabular-nums">{rupees(cart.total)}</span></div>
       <p className="text-sm text-muted">To {preview.deliver_to}, in about {cart.eta_minutes} minutes</p>
       {preview.needs_acknowledgement.map((r) => <p key={r} className="note">{r}</p>)}
       {active && (
@@ -54,7 +54,7 @@ export function OrderCard({ order, onCancel }: { order: Order; onCancel: () => v
   return (
     <section aria-label="Order status" className="panel space-y-3 p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-lg font-bold">{STATUS[order.status]}</h3>
+        <h3 className="text-lg font-semibold">{STATUS[order.status]}</h3>
         <span className="text-sm tabular-nums">{rupees(order.total)}</span>
       </div>
       <p className="text-sm text-muted">{order.restaurant_name}, to {order.deliver_to}</p>

@@ -6,6 +6,7 @@ import { api, ApiError, type Cart, type Dish, type Menu, type Order, type Restau
 import { VegMark } from "./bits";
 import { Sliders } from "./Chrome";
 import { DishArt } from "./DishArt";
+import { MenuBones, RestaurantBones } from "./Loading";
 
 const SORTS = {
   rating: ["Top rated", (a: Restaurant, b: Restaurant) => b.rating - a.rating],
@@ -14,7 +15,7 @@ const SORTS = {
 } as const;
 const baseName = (d: { name: string }) => d.name.split(" (")[0];
 
-const Rating = ({ value }: { value: number }) => <span className="shrink-0 rounded-lg bg-done px-1.5 text-sm font-bold text-page tabular-nums"><span className="sr-only">Rated </span>{value.toFixed(1)}<span aria-hidden> ★</span></span>;
+const Rating = ({ value }: { value: number }) => <span className="shrink-0 rounded-lg bg-done px-1.5 text-sm font-semibold text-page tabular-nums"><span className="sr-only">Rated </span>{value.toFixed(1)}<span aria-hidden> ★</span></span>;
 
 const TYPES = [["veg", "Veg"], ["jain", "Jain"], ["egg", "Egg"], ["nonveg", "Non-veg"]] as const;
 const ALLOWED: Record<string, readonly string[]> = { nonveg: ["veg", "jain", "egg", "nonveg"], eggetarian: ["veg", "jain", "egg"], veg: ["jain"], jain: [] };
@@ -62,7 +63,7 @@ export function Restaurants({ shown, diet }: { shown: boolean; diet: string }) {
   ));
   return (
     <section aria-labelledby="near">
-      <h2 id="near" className="text-2xl font-bold">{f.cuisine ? `${f.cuisine} near you` : "Restaurants near you"}</h2>
+      <h2 id="near" className="text-2xl font-semibold">{f.cuisine ? `${f.cuisine} near you` : "Restaurants near you"}</h2>
       <div className="swipe sticky -top-[17px] z-10 sm:-top-[25px] bg-page py-3 lg:flex-wrap" role="group" aria-label="Filters">
         <button type="button" className="chip" aria-haspopup="dialog" onClick={() => sheet.current?.showModal()}>
           <Sliders />Filters{on > 0 && <span className="rounded-full bg-brand px-2 text-sm text-on-brand">{on}<span className="sr-only"> in use</span></span>}
@@ -73,17 +74,17 @@ export function Restaurants({ shown, diet }: { shown: boolean; diet: string }) {
         <button type="button" className="chip" aria-pressed={f.rated} onClick={() => set({ rated: !f.rated })}>Highly rated 4.0+</button>
       </div>
       {error && <p role="alert" className="note">{error}</p>}
-      {!all && !error && <p className="animate-pulse text-muted">Finding restaurants near you…</p>}
+      {!all && !error && <RestaurantBones />}
       {all && list.length === 0 && <div className="space-y-3 py-4"><p className="text-muted">{on ? "No restaurant matches these filters." : "No restaurant here has dishes that fit your profile right now."}</p>{on > 0 && <button className="btn-quiet" onClick={() => setF(NONE)}>Clear filters</button>}</div>}
       <ul className="mt-1 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {list.map((r) => {
           const dishes = [...new Set(r.matching_dishes.map(baseName))].slice(0, 3);
           return (
             <li key={r.restaurant_id}>
-              <Link href={`/?r=${r.restaurant_id}`} className={`panel block h-full overflow-hidden transition-colors hover:border-accent ${r.is_open ? "" : "opacity-60"}`}>
+              <Link href={`/?r=${r.restaurant_id}`} className={`panel block h-full overflow-hidden transition-colors hover:border-accent active:bg-sunk ${r.is_open ? "" : "opacity-60"}`}>
                 <span className="flex h-28 items-center justify-center bg-accent-soft">{dishes.map((d, i) => <span key={d} className={i ? "-ml-5" : ""}><DishArt name={d} size={84} /></span>)}</span>
                 <span className="block space-y-0.5 p-4">
-                  <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-lg font-bold">{r.name}</span><Rating value={r.rating} /></span>
+                  <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-lg font-semibold">{r.name}</span><Rating value={r.rating} /></span>
                   <span className="block text-sm">{r.cuisine}, <span aria-label={`price level ${r.price_band}`}>{"₹".repeat(r.price_band)}</span>, {r.is_open ? `${r.fastest_eta_minutes} min` : "closed now"}</span>
                   <span className="block truncate text-sm text-muted">{dishes.join(", ")}</span>
                 </span>
@@ -93,9 +94,9 @@ export function Restaurants({ shown, diet }: { shown: boolean; diet: string }) {
         })}
       </ul>
       <dialog ref={sheet} aria-labelledby="filters-title" onClick={(e) => { if (e.target === sheet.current) sheet.current.close(); }}
-        className="mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg rounded-t-3xl border border-line bg-card text-ink backdrop:bg-black/50 sm:mb-auto sm:rounded-3xl">
+        className="sheet mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg rounded-t-3xl border border-line bg-card text-ink backdrop:bg-black/50 sm:mb-auto sm:rounded-3xl">
         <div className="space-y-5 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-          <h3 id="filters-title" className="text-2xl font-bold">Filters</h3>
+          <h3 id="filters-title" className="text-2xl font-semibold">Filters</h3>
           <fieldset><legend className="label">Sort by</legend><div className="flex flex-wrap gap-2">{choice("sort", Object.entries(SORTS).map(([k, [label]]) => [k as Filters["sort"], label] as const))}</div></fieldset>
           <fieldset><legend className="label">Cuisine</legend><div className="flex flex-wrap gap-2">{choice("cuisine", [["", "All"], ...cuisines.map((c) => [c, c] as const)])}</div></fieldset>
           <fieldset><legend className="label">Has dishes under</legend><div className="flex flex-wrap gap-2">{choice("price", [[0, "Any price"], [150, "₹150"], [250, "₹250"], [350, "₹350"]])}</div></fieldset>
@@ -146,7 +147,7 @@ export function MenuView({ id, diet, cart, onCart, onAsk }: { id: string; diet: 
   const mine = (d: Dish) => cart?.items.find((i) => i.dish_id === d.dish_id && !i.added_by_guest)?.quantity ?? 0;
 
   const back = <Link href="/" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-4">All restaurants</Link>;
-  if (!menu) return <div>{back}<p role={error ? "alert" : undefined} className={error ? "note" : "animate-pulse text-muted"}>{error || "Loading the menu…"}</p></div>;
+  if (!menu) return <div>{back}{error ? <p role="alert" className="note">{error}</p> : <MenuBones />}</div>;
   const r = menu.restaurant;
   const orders = (d: Dish) => menu.times_ordered[d.dish_id] ?? 0;
   const safe = menu.dishes.filter((d) => d.allowed && (!type || (type === "jain" ? d.jain_friendly : d.veg_type === type)) && (!rated || d.rating >= 4) && (!popular || orders(d) > 0))
@@ -158,7 +159,7 @@ export function MenuView({ id, diet, cart, onCart, onAsk }: { id: string; diet: 
         {back}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-bold tracking-tight">{r.name}<Rating value={r.rating} /></h1>
+            <h1 className="flex items-center gap-3 text-3xl sm:text-4xl font-semibold tracking-tight">{r.name}<Rating value={r.rating} /></h1>
             <p className="mt-1 text-muted">{r.cuisine}, {r.travel_minutes} min away plus cooking time</p>
           </div>
           <button className="btn-quiet" onClick={() => onAsk(`What do you recommend from ${r.name}?`)}>Ask Genie what’s good here</button>
@@ -185,7 +186,7 @@ export function MenuView({ id, diet, cart, onCart, onAsk }: { id: string; diet: 
               {orders(d) > 0 && <p className="text-sm font-semibold text-accent">Ordered {orders(d) === 1 ? "once" : `${orders(d)} times`} on Twiggy</p>}
             </div>
             {mine(d) > 0 ? (
-              <div className="flex items-center rounded-xl border border-accent bg-accent-soft font-bold">
+              <div className="flex items-center rounded-xl border border-accent bg-accent-soft font-semibold">
                 <button className="size-11" disabled={saving} onClick={() => change(d, mine(d) - 1)} aria-label={`One less ${d.name}`}>−</button>
                 <span className="min-w-6 text-center tabular-nums" aria-live="polite">{mine(d)}</span>
                 <button className="size-11" disabled={saving} onClick={() => change(d, mine(d) + 1)} aria-label={`One more ${d.name}`}>+</button>
@@ -202,7 +203,7 @@ export function MenuView({ id, diet, cart, onCart, onAsk }: { id: string; diet: 
         </details>
       )}
       <dialog ref={dialog} aria-labelledby="swap-title" className="panel m-auto w-[calc(100%-2rem)] max-w-md p-6 text-ink backdrop:bg-black/50">
-        <h3 id="swap-title" className="text-xl font-bold">Start a new cart?</h3>
+        <h3 id="swap-title" className="text-xl font-semibold">Start a new cart?</h3>
         <p className="mt-2 text-muted">Your cart has dishes from {cart?.restaurant_name}. An order can only come from one restaurant, so adding {swap?.name} will remove them.</p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button className="btn-quiet" onClick={() => dialog.current?.close()}>Keep my cart</button>
@@ -217,7 +218,7 @@ export function OrderStrip({ order, onCancel }: { order: Order; onCancel: () => 
   return (
     <section aria-label="Your current order" className="panel flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
       <div className="min-w-0 flex-1">
-        <p role="status" className="text-lg font-bold">{STATUS[order.status]}</p>
+        <p role="status" className="text-lg font-semibold">{STATUS[order.status]}</p>
         <p className="truncate text-sm text-muted">{order.restaurant_name}, {rupees(order.total)}</p>
       </div>
       {order.can_cancel && <button className="btn-quiet" onClick={onCancel}>Cancel order</button>}
