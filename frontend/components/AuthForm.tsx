@@ -6,8 +6,8 @@ import { TopBar } from "./Chrome";
 import { DishArt } from "./DishArt";
 import { emptyProfile, ProfileFields, toBody } from "./bits";
 
-export function AuthForm({ onDone }: { onDone: (me: Me) => void }) {
-  const [mode, setMode] = useState<"signup" | "login">("signup");
+export function AuthForm({ login, onDone }: { login: boolean; onDone: (me: Me) => void }) {
+  const [mode, setMode] = useState<"signup" | "login">(login ? "login" : "signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState<string | null>(null); // null until a code has been emailed
