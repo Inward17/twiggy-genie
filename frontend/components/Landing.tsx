@@ -73,7 +73,7 @@ export function Landing({ onAsk }: { onAsk: (text: string) => void }) {
             onSubmit={(e) => { e.preventDefault(); onAsk(String(new FormData(e.currentTarget).get("ask")).trim()); }}>
             <label htmlFor="ask" className="sr-only">What would you like to eat?</label>
             <input id="ask" name="ask" maxLength={600} autoComplete="off" placeholder="Masala dosa under ₹300" className="h-12 min-w-0 flex-1 bg-transparent px-3 text-lg outline-none placeholder:text-muted" />
-            <button className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-bubble px-4 font-semibold text-on-bubble transition-opacity hover:opacity-90 dark:bg-brand dark:text-on-brand">Ask<span className="max-sm:sr-only"> Genie</span><Send /></button>
+            <button className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-bubble px-4 font-semibold text-on-bubble transition-opacity hover:opacity-90 dark:bg-brand dark:text-on-brand"><span>Ask<span className="max-sm:sr-only"> Genie</span></span><Send /></button>
           </form>
           <p className="mt-3 text-center">You&apos;ll make a free account first. Your message will be waiting.</p>
         </section>
