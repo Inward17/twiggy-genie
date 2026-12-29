@@ -113,7 +113,7 @@ export default function Settings() {
           </div>
         </dialog>
       </section>
-      <button className="btn-quiet" onClick={logout}>Log out</button>
+      <div className="flex flex-wrap items-center gap-4"><button className="btn-quiet" onClick={logout}>Log out</button><Link href="/credits" className="inline-flex min-h-11 items-center text-muted underline underline-offset-4">Photo credits</Link></div>
     </main>
     <Tabs active="profile" />
     </div>

@@ -153,6 +153,10 @@ On a free Gemini key, set `GEMINI_MODEL=gemini-3.5-flash-lite` on `backend`: it 
 
 Then run `evals/traps.py` against the web app's address.
 
+## Photos
+
+Dish photos in `frontend/public/dishes` are by Wikimedia Commons contributors, cropped and resized. Each keeps its own Creative Commons licence, most of them CC BY-SA. Authors, sources and licences are in `frontend/lib/photos.json` and on the app's [photo credits page](https://twiggy-eats.vercel.app/credits). Dishes without a photo are drawn in code.
+
 ## AI usage log
 
 - **Claude Code (Anthropic):** used throughout for planning, writing the backend, frontend, tests and docs, debugging, and deployment. I set the requirements, chose the stack and features, tested the app, and reported problems that changed how Genie behaves, such as adding a dish when I had only typed "chinese".

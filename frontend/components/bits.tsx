@@ -17,7 +17,7 @@ export function Lines({ items }: { items: CartItem[] }) {
     <ul className="space-y-2">
       {items.map((i) => (
         <li key={`${i.dish_id}-${i.added_by_guest}`} className="flex items-center gap-3">
-          <DishArt name={i.name} size={44} />
+          <DishArt name={i.name} size={44} square />
           <VegMark type={i.veg_type} />
           <span className="min-w-0 flex-1">{i.quantity} × {i.name}{i.added_by_guest && <span className="text-muted"> (guest {i.added_by_guest})</span>}</span>
           <span className="tabular-nums">{rupees(i.line_total)}</span>

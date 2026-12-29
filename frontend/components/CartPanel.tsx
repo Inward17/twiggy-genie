@@ -26,14 +26,14 @@ export function CartPanel({ cart, onCart, busy, onPreview }: { cart: Cart | null
         {cart.eta_minutes && <span className="text-sm text-muted">about {cart.eta_minutes} min</span>}
       </div>
       {cart.items.length === 0 ? (
-        <div className="rounded-2xl bg-sunk px-5 py-8 text-center"><div className="mb-3 flex justify-center opacity-60 grayscale"><DishArt name="Veg Thali" size={72} /></div><p className="text-muted">Nothing here yet. Add dishes from a menu, or ask Genie.</p></div>
+        <div className="rounded-2xl bg-sunk px-5 py-8 text-center"><div className="mb-3 flex justify-center opacity-60 grayscale"><DishArt name="thali" size={72} /></div><p className="text-muted">Nothing here yet. Add dishes from a menu, or ask Genie.</p></div>
       ) : (
         <>
           <p className="font-semibold">{cart.restaurant_name}</p>
           <ul className="space-y-3">
             {cart.items.map((i) => (
               <li key={`${i.dish_id}-${i.added_by_guest}`} className="flex items-center gap-3">
-                <DishArt name={i.name} />
+                <DishArt name={i.name} square />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-baseline gap-1.5 leading-snug"><VegMark type={i.veg_type} />{i.name}</p>
                   <p className="text-sm text-muted">{rupees(i.unit_price)} each{i.added_by_guest ? `, added by guest ${i.added_by_guest}` : ""}</p>

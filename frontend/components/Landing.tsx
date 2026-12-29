@@ -44,7 +44,7 @@ function Thali() {
             const why = has.filter((h) => avoid.includes(h));
             return (
               <li key={name} style={{ "--a": `${(i * 360) / DISHES.length}deg` } as React.CSSProperties}>
-                <span className={`block size-[16cqw] transition-[scale,opacity,filter] duration-300 origin-bottom [&>svg]:size-full ${why.length ? "scale-60 opacity-40 grayscale" : ""}`}><DishArt name={name} /></span>
+                <span className={`block size-[16cqw] transition-[scale,opacity,filter] duration-300 origin-bottom *:size-full ${why.length ? "scale-60 opacity-40 grayscale" : ""}`}><DishArt name={name} /></span>
                 <span className={`mt-1 text-[clamp(0.75rem,2.8cqw,1rem)] leading-tight font-medium ${why.length ? "line-through opacity-75" : ""}`}>{name}</span>
                 {why.length > 0 && <span className="sr-only">, left out: {why.join(", ").toLowerCase()}</span>}
               </li>
@@ -87,7 +87,7 @@ export function Landing({ onAsk }: { onAsk: (text: string) => void }) {
             <div className="max-w-md">
               <p className="text-lg">Added one with no peanuts. Shall I place the order?</p>
               <div className="mt-3 rounded-2xl border border-line bg-card p-5 text-base">
-                <div className="flex items-center gap-4"><DishArt name="Masala Dosa" size={72} /><div className="min-w-0 flex-1"><p className="text-lg font-semibold">Masala Dosa (Large)</p><p className="text-muted">Sweet Corner 85, about 19 min</p></div></div>
+                <div className="flex items-center gap-4"><DishArt name="Masala Dosa" size={88} square /><div className="min-w-0 flex-1"><p className="text-lg font-semibold">Masala Dosa (Large)</p><p className="text-muted">Sweet Corner 85, about 19 min</p></div></div>
                 <p className="mt-4 flex justify-between border-t border-dashed border-line pt-4 text-xl font-semibold"><span>Total</span><span className="tabular-nums">₹272</span></p>
               </div>
             </div>
@@ -127,7 +127,7 @@ export function Landing({ onAsk }: { onAsk: (text: string) => void }) {
         <div className="mx-auto max-w-6xl px-4 pt-20 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:px-6">
           <h2 className="text-[clamp(4rem,14vw,6rem)] leading-none font-semibold tracking-tight">Hungry?</h2>
           <Link href="/?start=signup" className="btn-main mt-6 min-h-12 text-lg">Create an account</Link>
-          <p className="mt-16 max-w-xl text-sm opacity-85">Twiggy is a demo with 120 sample restaurants in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. No real food is delivered and no money is taken.</p>
+          <p className="mt-16 max-w-xl text-sm opacity-85">Twiggy is a demo with 120 sample restaurants in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. No real food is delivered and no money is taken. <Link href="/credits" className="font-semibold underline underline-offset-4">Photo credits</Link></p>
         </div>
       </footer>
     </>

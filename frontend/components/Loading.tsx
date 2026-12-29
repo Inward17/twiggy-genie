@@ -48,7 +48,7 @@ export function RestaurantBones() {
     <Bones label="Finding restaurants near you" className="mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
       {times(6, (i) => (
         <div key={i} className="panel flex overflow-hidden sm:block">
-          <Bone className="h-[118px] w-28 shrink-0 rounded-none sm:h-32 sm:w-auto" />
+          <Bone className="h-[118px] w-28 shrink-0 rounded-none sm:h-40 sm:w-auto" />
           <div className="flex-1 space-y-2 p-3 sm:p-4"><Bone className="h-6 w-2/5" /><Bone className="h-4 w-3/5" /><Bone className="h-4 w-4/5" /></div>
         </div>
       ))}
@@ -60,7 +60,7 @@ const Rows = ({ count }: { count: number }) => (
   <div className="divide-y divide-line">
     {times(count, (i) => (
       <div key={i} className="flex items-center gap-4 py-4">
-        <Bone className="size-18 shrink-0 rounded-full" />
+        <Bone className="size-22 shrink-0 rounded-xl" />
         <div className="flex-1 space-y-2"><Bone className="h-5 w-3/5" /><Bone className="h-4 w-16" /><Bone className="h-4 w-2/5" /></div>
         <Bone className="h-11 w-20 rounded-xl" />
       </div>
@@ -116,11 +116,11 @@ export function HomeBones() {
           <div className="mt-3 flex gap-2 overflow-hidden"><IdeaBones /></div>
         </div>
       </div>
-      <div className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 sm:px-6">
+      <div className="flex-1 px-4 pt-6 sm:px-6"><div className="mx-auto w-full max-w-5xl">
         <Bone className="h-7 w-56" />
         <div className="flex gap-2 overflow-hidden py-3">{times(4, (i) => <Bone key={i} className="h-11 w-24 shrink-0 rounded-xl" />)}</div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{times(6, (i) => <Bone key={i} className="h-[120px] rounded-2xl sm:h-60" />)}</div>
-      </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{times(6, (i) => <Bone key={i} className="h-[120px] rounded-2xl sm:h-68" />)}</div>
+      </div></div>
     </Bones>
   );
 }

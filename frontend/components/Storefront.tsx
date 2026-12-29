@@ -83,7 +83,7 @@ export function Restaurants({ shown, diet }: { shown: boolean; diet: string }) {
           return (
             <li key={r.restaurant_id}>
               <Link href={`/?r=${r.restaurant_id}`} className={`panel flex h-full overflow-hidden sm:block transition-colors hover:border-accent active:bg-sunk ${r.is_open ? "" : "opacity-60"}`}>
-                <span className="flex w-28 shrink-0 items-center justify-center bg-accent-soft sm:h-32 sm:w-auto">{dishes.map((d, i) => <span key={d} className={i ? "-ml-4 hidden sm:block" : "relative z-1"}><DishArt name={d} size={i ? 68 : 96} /></span>)}</span>
+                <span className="flex w-28 shrink-0 items-center justify-center bg-accent-soft sm:h-40 sm:w-auto [&>img]:size-full [&>img]:rounded-none">{lead && <DishArt name={lead.name} size={96} />}</span>
                 <span className="block min-w-0 flex-1 space-y-0.5 p-3 sm:p-4">
                   <span className="flex items-center justify-between gap-2"><span className="truncate font-display text-lg font-semibold">{r.name}</span><Rating value={r.rating} /></span>
                   <span className="block text-sm">{r.cuisine}, <span aria-label={`price level ${r.price_band}`}>{"₹".repeat(r.price_band)}</span>, {r.is_open ? `${r.fastest_eta_minutes} min` : "closed now"}</span>
@@ -180,7 +180,7 @@ export function MenuView({ id, diet, cart, onCart, onAsk }: { id: string; diet: 
       <ul className="divide-y divide-line">
         {safe.map((d) => (
           <li key={d.dish_id} className="flex items-center gap-4 py-4">
-            <DishArt name={d.name} size={72} />
+            <DishArt name={d.name} size={88} square />
             <div className="min-w-0 flex-1">
               <h2 className="flex items-baseline gap-2 text-lg font-semibold"><VegMark type={d.veg_type} />{d.name}</h2>
               <p className="font-semibold tabular-nums">{rupees(d.price)}</p>

@@ -232,7 +232,7 @@ export function Chat({ me, ask, onLogout }: { me: Me; ask: string; onLogout: () 
                 <div className="swipe mt-3 lg:flex-wrap">{chips}</div>
               </div>
             </section>
-            <div className="mx-auto w-full max-w-5xl px-4 pt-6 sm:px-6"><Restaurants shown={view === "home"} diet={me.diet} /></div>
+            <div className="px-4 pt-6 sm:px-6"><div className="mx-auto w-full max-w-5xl"><Restaurants shown={view === "home"} diet={me.diet} /></div></div>
           </div>
           {restaurant && <div className="relative flex-1 overflow-y-auto px-4 py-2 sm:px-6 sm:py-4"><div className="mx-auto w-full max-w-3xl"><MenuView key={restaurant} id={restaurant} diet={me.diet} cart={cart} onCart={setCart} onAsk={send} /></div></div>}
           {view === "chat" && (

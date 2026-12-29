@@ -1,4 +1,9 @@
-/** The dataset has no photos, so dishes are drawn: a few shapes, coloured by what is in them. */
+import photos from "@/lib/photos.json";
+
+/** Freely licensed photos, credited on /credits. Longest name first, so "Mysore Masala Dosa" is not taken for "Masala Dosa". */
+const PHOTOS = Object.keys(photos).sort((a, b) => b.length - a.length);
+
+/** Dishes without a photo are drawn: a few shapes, coloured by what is in them. */
 const G = "#4f9d3a";
 type Look = [shape: string, main: string, bits: string];
 const LOOKS: [RegExp, Look][] = [
@@ -24,7 +29,10 @@ const LOOKS: [RegExp, Look][] = [
   [/fish|prawn|crab/i, ["curry", "#d8562c", "#f6b48a"]],
 ];
 
-export function DishArt({ name, size = 48 }: { name: string; size?: number }) {
+export function DishArt({ name, size = 48, square = false }: { name: string; size?: number; square?: boolean }) {
+  const photo = PHOTOS.find((p) => name.includes(p));
+  // Always beside the dish's name, so the picture itself stays silent for screen readers.
+  if (photo) return <img src={`/dishes/${photo.toLowerCase().replaceAll(" ", "-")}.webp`} alt="" width={size} height={size} loading="lazy" decoding="async" className={`shrink-0 bg-sunk object-cover ${square ? "rounded-xl" : "rounded-full"}`} />;
   const [shape, main, bits] = LOOKS.find(([re]) => re.test(name))?.[1] ?? ["curry", "#c4512d", "#8a3a1c"];
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">

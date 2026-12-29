@@ -80,7 +80,7 @@ export default function GroupPage() {
       <ul className="mt-5 divide-y divide-line">
         {ok.map((d) => (
           <li key={d.dish_id} className="flex items-center gap-3 py-3">
-            <DishArt name={d.name} />
+            <DishArt name={d.name} size={64} square />
             <VegMark type={d.veg_type} />
             <div className="min-w-0 flex-1">
               <p>{d.name}</p>

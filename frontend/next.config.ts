@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
   },
+  headers: async () => [{ source: "/dishes/:file", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] }],
   // One public address for the app, the API and the MCP server, so the session cookie stays first-party.
   rewrites: async () => [
     { source: "/api/:path*", destination: `${backend}/api/:path*` },
